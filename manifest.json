@@ -1,7 +1,7 @@
 {
-  "name": "TV-Kurator – 14-Tage TV, Fußball & Netflix",
-  "short_name": "TV-Kurator",
-  "description": "Dein persönlicher TV-Kurator für heute und die nächsten 14 Tage: Free-TV, Sky Bundesliga, Champions League, Amazon Prime Fußball & Netflix.",
+  "name": "Personal-TV – 14-Tage TV, Fußball & Netflix",
+  "short_name": "Personal-TV",
+  "description": "Personal-TV für heute und die nächsten 14 Tage: Free-TV, Sky Bundesliga, Champions League, Amazon Prime Fußball & Netflix.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#090b10",

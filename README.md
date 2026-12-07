@@ -1,6 +1,6 @@
-# TV-Kurator (`v1.0.2`)
+# Personal-TV (`v1.0.3`)
 
-Dein persönlicher **14-Tage TV-Kurator** (heute + die kommenden 14 Tage) als schnelle, installierbare Web-App (PWA) für iPhone & Desktop.
+Dein persönliches **14-Tage TV-Programm** (heute + die kommenden 14 Tage) als schnelle, installierbare Web-App (PWA) für iPhone & Desktop.
 
 ## Enthalten
 - **Klassisches deutsches Free-TV:** Das Erste, ZDF, RTL, SAT.1, ProSieben, VOX, Kabel Eins, RTLZWEI, ARTE, 3sat, ZDFneo, ONE, NITRO, ProSieben MAXX, DMAX, SPORT1, Eurosport 1, WDR, NDR, BR, n-tv.

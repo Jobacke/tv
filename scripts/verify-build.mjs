@@ -37,8 +37,8 @@ if (pkg.version !== ver.version) {
   console.error(`❌ Version-Mismatch: package.json (${pkg.version}) != version.json (${ver.version})`);
   failed = true;
 }
-if (!sw.includes(`tv-kurator-v${ver.version}`)) {
-  console.error(`❌ Service Worker CACHE_NAME enthält nicht tv-kurator-v${ver.version}`);
+if (!sw.includes(`personal-tv-v${ver.version}`)) {
+  console.error(`❌ Service Worker CACHE_NAME enthält nicht personal-tv-v${ver.version}`);
   failed = true;
 }
 if (!html.includes(`v${ver.version}`)) {
@@ -53,4 +53,4 @@ if (!meta.dates || meta.dates.length < 15) {
 }
 
 if (failed) process.exit(1);
-console.log(`✅ Build-Verifikation bestanden! TV-Kurator v${ver.version} (${meta.stats.tvDaysWithData} Tage Free-TV, ${meta.stats.footballMatches} Fußballspiele, ${meta.stats.netflixTitles} Netflix-Titel)`);
+console.log(`✅ Build-Verifikation bestanden! Personal-TV v${ver.version} (${meta.stats.tvDaysWithData} Tage Free-TV, ${meta.stats.footballMatches} Fußballspiele, ${meta.stats.netflixTitles} Netflix-Titel)`);

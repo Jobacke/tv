@@ -1,8 +1,8 @@
 {
-  "name": "tv-kurator",
-  "version": "1.0.2",
+  "name": "personal-tv",
+  "version": "1.0.3",
   "private": true,
-  "description": "Persönlicher TV-Kurator (Heute + 14 Tage) für Deutsches Free-TV, Sky Bundesliga, Champions League, Amazon Prime Fußball & Netflix",
+  "description": "Personal-TV (Heute + 14 Tage) für Deutsches Free-TV, Sky Bundesliga, Champions League, Amazon Prime Fußball & Netflix",
   "scripts": {
     "fetch-data": "node scripts/fetch-epg.mjs",
     "serve": "npx --yes serve . -l 4173",

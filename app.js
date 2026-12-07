@@ -1,4 +1,4 @@
-const APP_VERSION = "v1.0.2";
+const APP_VERSION = "v1.0.3";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -207,12 +207,12 @@ function toIcsStamp(iso) {
   return new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 }
 
-function downloadIcs(items, filename = "tv-kurator.ics") {
+function downloadIcs(items, filename = "personal-tv.ics") {
   const events = items
     .filter((it) => it.start && it.stop)
     .map((it) => [
       "BEGIN:VEVENT",
-      `UID:${it.id}@tv-kurator.app`,
+      `UID:${it.id}@personal-tv.app`,
       `DTSTAMP:${toIcsStamp(new Date().toISOString())}`,
       `DTSTART:${toIcsStamp(it.start)}`,
       `DTEND:${toIcsStamp(it.stop)}`,
@@ -229,7 +229,7 @@ function downloadIcs(items, filename = "tv-kurator.ics") {
   const ics = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//TV-Kurator//14-Tage TV Guide//DE",
+    "PRODID:-//Personal-TV//14-Tage TV Guide//DE",
     "CALSCALE:GREGORIAN",
     ...events,
     "END:VCALENDAR"
@@ -1011,7 +1011,7 @@ function bindViewEvents() {
 
   // Watchlist actions
   root.querySelector("#export-all-ics")?.addEventListener("click", () => {
-    downloadIcs(state.watchlist, "tv-kurator-merkliste.ics");
+    downloadIcs(state.watchlist, "personal-tv-merkliste.ics");
   });
   root.querySelector("#clear-watchlist-btn")?.addEventListener("click", () => {
     state.watchlist = [];
