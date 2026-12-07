@@ -1,0 +1,347 @@
+{
+  "updatedAt": "2026-12-07T18:29:55.603Z",
+  "epgSource": "free-epg.de",
+  "dates": [
+    {
+      "date": "2026-12-07",
+      "tvCount": 714,
+      "footballCount": 0,
+      "totalCount": 714
+    },
+    {
+      "date": "2026-12-08",
+      "tvCount": 683,
+      "footballCount": 9,
+      "totalCount": 692
+    },
+    {
+      "date": "2026-12-09",
+      "tvCount": 707,
+      "footballCount": 9,
+      "totalCount": 716
+    },
+    {
+      "date": "2026-12-10",
+      "tvCount": 721,
+      "footballCount": 0,
+      "totalCount": 721
+    },
+    {
+      "date": "2026-12-11",
+      "tvCount": 701,
+      "footballCount": 1,
+      "totalCount": 702
+    },
+    {
+      "date": "2026-12-12",
+      "tvCount": 699,
+      "footballCount": 5,
+      "totalCount": 704
+    },
+    {
+      "date": "2026-12-13",
+      "tvCount": 214,
+      "footballCount": 3,
+      "totalCount": 217
+    },
+    {
+      "date": "2026-12-14",
+      "tvCount": 16,
+      "footballCount": 0,
+      "totalCount": 16
+    },
+    {
+      "date": "2026-12-15",
+      "tvCount": 0,
+      "footballCount": 0,
+      "totalCount": 0
+    },
+    {
+      "date": "2026-12-16",
+      "tvCount": 0,
+      "footballCount": 0,
+      "totalCount": 0
+    },
+    {
+      "date": "2026-12-17",
+      "tvCount": 0,
+      "footballCount": 0,
+      "totalCount": 0
+    },
+    {
+      "date": "2026-12-18",
+      "tvCount": 0,
+      "footballCount": 1,
+      "totalCount": 1
+    },
+    {
+      "date": "2026-12-19",
+      "tvCount": 0,
+      "footballCount": 5,
+      "totalCount": 5
+    },
+    {
+      "date": "2026-12-20",
+      "tvCount": 0,
+      "footballCount": 3,
+      "totalCount": 3
+    },
+    {
+      "date": "2026-12-21",
+      "tvCount": 0,
+      "footballCount": 0,
+      "totalCount": 0
+    }
+  ],
+  "channels": [
+    {
+      "id": "ard",
+      "name": "Das Erste",
+      "short": "ARD",
+      "group": "freetv",
+      "color": "#1d4ed8",
+      "mediathek": "https://www.ardmediathek.de/live",
+      "defaultFav": true
+    },
+    {
+      "id": "zdf",
+      "name": "ZDF",
+      "short": "ZDF",
+      "group": "freetv",
+      "color": "#ea580c",
+      "mediathek": "https://www.zdf.de/live-tv",
+      "defaultFav": true
+    },
+    {
+      "id": "rtl",
+      "name": "RTL",
+      "short": "RTL",
+      "group": "freetv",
+      "color": "#dc2626",
+      "mediathek": "https://plus.rtl.de/",
+      "defaultFav": true
+    },
+    {
+      "id": "sat1",
+      "name": "SAT.1",
+      "short": "SAT.1",
+      "group": "freetv",
+      "color": "#2563eb",
+      "mediathek": "https://www.joyn.de/play/live-tv",
+      "defaultFav": true
+    },
+    {
+      "id": "pro7",
+      "name": "ProSieben",
+      "short": "Pro7",
+      "group": "freetv",
+      "color": "#e11d48",
+      "mediathek": "https://www.joyn.de/play/live-tv",
+      "defaultFav": true
+    },
+    {
+      "id": "vox",
+      "name": "VOX",
+      "short": "VOX",
+      "group": "freetv",
+      "color": "#be123c",
+      "mediathek": "https://plus.rtl.de/",
+      "defaultFav": true
+    },
+    {
+      "id": "kabeleins",
+      "name": "Kabel Eins",
+      "short": "K1",
+      "group": "freetv",
+      "color": "#f97316",
+      "mediathek": "https://www.joyn.de/play/live-tv",
+      "defaultFav": false
+    },
+    {
+      "id": "rtl2",
+      "name": "RTLZWEI",
+      "short": "RTL2",
+      "group": "freetv",
+      "color": "#7c3aed",
+      "mediathek": "https://plus.rtl.de/",
+      "defaultFav": false
+    },
+    {
+      "id": "arte",
+      "name": "ARTE",
+      "short": "ARTE",
+      "group": "freetv",
+      "color": "#f59e0b",
+      "mediathek": "https://www.arte.tv/de/live/",
+      "defaultFav": true
+    },
+    {
+      "id": "3sat",
+      "name": "3sat",
+      "short": "3sat",
+      "group": "freetv",
+      "color": "#b91c1c",
+      "mediathek": "https://www.3sat.de/programm",
+      "defaultFav": true
+    },
+    {
+      "id": "zdfneo",
+      "name": "ZDFneo",
+      "short": "neo",
+      "group": "freetv_extra",
+      "color": "#10b981",
+      "mediathek": "https://www.zdf.de/live-tv",
+      "defaultFav": true
+    },
+    {
+      "id": "one",
+      "name": "ONE",
+      "short": "ONE",
+      "group": "freetv_extra",
+      "color": "#6366f1",
+      "mediathek": "https://www.ardmediathek.de/live",
+      "defaultFav": false
+    },
+    {
+      "id": "nitro",
+      "name": "NITRO",
+      "short": "NITRO",
+      "group": "freetv_extra",
+      "color": "#0284c7",
+      "mediathek": "https://plus.rtl.de/",
+      "defaultFav": false
+    },
+    {
+      "id": "pro7maxx",
+      "name": "ProSieben MAXX",
+      "short": "MAXX",
+      "group": "freetv_extra",
+      "color": "#9333ea",
+      "mediathek": "https://www.joyn.de/play/live-tv",
+      "defaultFav": false
+    },
+    {
+      "id": "dmax",
+      "name": "DMAX",
+      "short": "DMAX",
+      "group": "freetv_extra",
+      "color": "#ca8a04",
+      "mediathek": "https://dmax.de/",
+      "defaultFav": false
+    },
+    {
+      "id": "sport1",
+      "name": "SPORT1",
+      "short": "S1",
+      "group": "freetv_extra",
+      "color": "#eab308",
+      "mediathek": "https://tv.sport1.de/",
+      "defaultFav": false
+    },
+    {
+      "id": "eurosport1",
+      "name": "Eurosport 1",
+      "short": "ESP1",
+      "group": "freetv_extra",
+      "color": "#1e40af",
+      "mediathek": "https://www.eurosport.de/",
+      "defaultFav": false
+    },
+    {
+      "id": "wdr",
+      "name": "WDR",
+      "short": "WDR",
+      "group": "freetv_extra",
+      "color": "#0369a1",
+      "mediathek": "https://www.ardmediathek.de/wdr",
+      "defaultFav": false
+    },
+    {
+      "id": "ndr",
+      "name": "NDR",
+      "short": "NDR",
+      "group": "freetv_extra",
+      "color": "#0c4a6e",
+      "mediathek": "https://www.ardmediathek.de/ndr",
+      "defaultFav": false
+    },
+    {
+      "id": "br",
+      "name": "BR",
+      "short": "BR",
+      "group": "freetv_extra",
+      "color": "#0284c7",
+      "mediathek": "https://www.ardmediathek.de/br",
+      "defaultFav": false
+    },
+    {
+      "id": "ntv",
+      "name": "n-tv",
+      "short": "n-tv",
+      "group": "freetv_extra",
+      "color": "#dc2626",
+      "mediathek": "https://www.n-tv.de/mediathek/livestream/",
+      "defaultFav": false
+    },
+    {
+      "id": "sky-bl",
+      "name": "Sky Sport Bundesliga",
+      "short": "SKY BL",
+      "group": "football",
+      "color": "#0072ce",
+      "mediathek": "https://www.skysport.de/",
+      "defaultFav": true
+    },
+    {
+      "id": "sky-bl1",
+      "name": "Sky Sport Bundesliga 1",
+      "short": "SKY 1",
+      "group": "football",
+      "color": "#0369a1",
+      "mediathek": "https://www.skysport.de/",
+      "defaultFav": false
+    },
+    {
+      "id": "sky-top",
+      "name": "Sky Sport Top Event",
+      "short": "SKY TOP",
+      "group": "football",
+      "color": "#1d4ed8",
+      "mediathek": "https://www.skysport.de/",
+      "defaultFav": false
+    },
+    {
+      "id": "dazn1",
+      "name": "DAZN 1 (CL & BL)",
+      "short": "DAZN 1",
+      "group": "football",
+      "color": "#facc15",
+      "mediathek": "https://www.dazn.com/de-DE/home",
+      "defaultFav": true
+    },
+    {
+      "id": "dazn2",
+      "name": "DAZN 2 (CL & BL)",
+      "short": "DAZN 2",
+      "group": "football",
+      "color": "#eab308",
+      "mediathek": "https://www.dazn.com/de-DE/home",
+      "defaultFav": false
+    },
+    {
+      "id": "prime-football",
+      "name": "Amazon Prime (Fußball)",
+      "short": "PRIME ⚽",
+      "group": "football",
+      "color": "#00a8e1",
+      "mediathek": "https://www.amazon.de/gp/video/sports",
+      "defaultFav": true
+    }
+  ],
+  "stats": {
+    "totalDays": 15,
+    "tvDaysWithData": 8,
+    "footballMatches": 36,
+    "netflixTitles": 20
+  }
+}

@@ -1,0 +1,188 @@
+{
+  "updatedAt": "2026-12-07T18:29:55.603Z",
+  "week": "2026-11-29",
+  "films": [
+    {
+      "id": "nf_film_1",
+      "type": "Film",
+      "rank": 1,
+      "title": "Spider-Man: Brand New Day",
+      "subtitle": "Neu in den Top 10",
+      "weeksInTop10": 1,
+      "url": "https://www.netflix.com/search?q=Spider-Man%3A%20Brand%20New%20Day"
+    },
+    {
+      "id": "nf_film_2",
+      "type": "Film",
+      "rank": 2,
+      "title": "Guarding Stars",
+      "subtitle": "2 Wochen in den Top 10",
+      "weeksInTop10": 2,
+      "url": "https://www.netflix.com/search?q=Guarding%20Stars"
+    },
+    {
+      "id": "nf_film_3",
+      "type": "Film",
+      "rank": 3,
+      "title": "Steps",
+      "subtitle": "2 Wochen in den Top 10",
+      "weeksInTop10": 2,
+      "url": "https://www.netflix.com/search?q=Steps"
+    },
+    {
+      "id": "nf_film_4",
+      "type": "Film",
+      "rank": 4,
+      "title": "The Mosquito Bowl",
+      "subtitle": "Neu in den Top 10",
+      "weeksInTop10": 1,
+      "url": "https://www.netflix.com/search?q=The%20Mosquito%20Bowl"
+    },
+    {
+      "id": "nf_film_5",
+      "type": "Film",
+      "rank": 5,
+      "title": "The Christmas Switch",
+      "subtitle": "3 Wochen in den Top 10",
+      "weeksInTop10": 3,
+      "url": "https://www.netflix.com/search?q=The%20Christmas%20Switch"
+    },
+    {
+      "id": "nf_film_6",
+      "type": "Film",
+      "rank": 6,
+      "title": "The Hunchback, Soul of Paris",
+      "subtitle": "Neu in den Top 10",
+      "weeksInTop10": 1,
+      "url": "https://www.netflix.com/search?q=The%20Hunchback%2C%20Soul%20of%20Paris"
+    },
+    {
+      "id": "nf_film_7",
+      "type": "Film",
+      "rank": 7,
+      "title": "Dr. Seuss' The Grinch",
+      "subtitle": "18 Wochen in den Top 10",
+      "weeksInTop10": 18,
+      "url": "https://www.netflix.com/search?q=Dr.%20Seuss'%20The%20Grinch"
+    },
+    {
+      "id": "nf_film_8",
+      "type": "Film",
+      "rank": 8,
+      "title": "Woodwalkers 2",
+      "subtitle": "2 Wochen in den Top 10",
+      "weeksInTop10": 2,
+      "url": "https://www.netflix.com/search?q=Woodwalkers%202"
+    },
+    {
+      "id": "nf_film_9",
+      "type": "Film",
+      "rank": 9,
+      "title": "Heartland",
+      "subtitle": "3 Wochen in den Top 10",
+      "weeksInTop10": 3,
+      "url": "https://www.netflix.com/search?q=Heartland"
+    },
+    {
+      "id": "nf_film_10",
+      "type": "Film",
+      "rank": 10,
+      "title": "Tower Heist",
+      "subtitle": "5 Wochen in den Top 10",
+      "weeksInTop10": 5,
+      "url": "https://www.netflix.com/search?q=Tower%20Heist"
+    }
+  ],
+  "series": [
+    {
+      "id": "nf_tv_1",
+      "type": "Serie",
+      "rank": 1,
+      "title": "The Trials of Karen Read",
+      "subtitle": "The Trials of Karen Read: Season 1",
+      "weeksInTop10": 1,
+      "url": "https://www.netflix.com/search?q=The%20Trials%20of%20Karen%20Read"
+    },
+    {
+      "id": "nf_tv_2",
+      "type": "Serie",
+      "rank": 2,
+      "title": "From",
+      "subtitle": "From: Season 1",
+      "weeksInTop10": 1,
+      "url": "https://www.netflix.com/search?q=From"
+    },
+    {
+      "id": "nf_tv_3",
+      "type": "Serie",
+      "rank": 3,
+      "title": "The Body",
+      "subtitle": "The Body: Season 1",
+      "weeksInTop10": 3,
+      "url": "https://www.netflix.com/search?q=The%20Body"
+    },
+    {
+      "id": "nf_tv_4",
+      "type": "Serie",
+      "rank": 4,
+      "title": "Salish's 12 Games of Christmas",
+      "subtitle": "Salish's 12 Games of Christmas: Season 1",
+      "weeksInTop10": 1,
+      "url": "https://www.netflix.com/search?q=Salish's%2012%20Games%20of%20Christmas"
+    },
+    {
+      "id": "nf_tv_5",
+      "type": "Serie",
+      "rank": 5,
+      "title": "The Empress",
+      "subtitle": "The Empress: Season 3",
+      "weeksInTop10": 3,
+      "url": "https://www.netflix.com/search?q=The%20Empress"
+    },
+    {
+      "id": "nf_tv_6",
+      "type": "Serie",
+      "rank": 6,
+      "title": "The Law of Beasts",
+      "subtitle": "The Law of Beasts: Season 1",
+      "weeksInTop10": 2,
+      "url": "https://www.netflix.com/search?q=The%20Law%20of%20Beasts"
+    },
+    {
+      "id": "nf_tv_7",
+      "type": "Serie",
+      "rank": 7,
+      "title": "Always on Call",
+      "subtitle": "Always on Call: Season 1",
+      "weeksInTop10": 1,
+      "url": "https://www.netflix.com/search?q=Always%20on%20Call"
+    },
+    {
+      "id": "nf_tv_8",
+      "type": "Serie",
+      "rank": 8,
+      "title": "Black Doves",
+      "subtitle": "Black Doves: Season 2",
+      "weeksInTop10": 4,
+      "url": "https://www.netflix.com/search?q=Black%20Doves"
+    },
+    {
+      "id": "nf_tv_9",
+      "type": "Serie",
+      "rank": 9,
+      "title": "From",
+      "subtitle": "From: Season 2",
+      "weeksInTop10": 1,
+      "url": "https://www.netflix.com/search?q=From"
+    },
+    {
+      "id": "nf_tv_10",
+      "type": "Serie",
+      "rank": 10,
+      "title": "Lupin",
+      "subtitle": "Lupin: Part 4",
+      "weeksInTop10": 6,
+      "url": "https://www.netflix.com/search?q=Lupin"
+    }
+  ]
+}

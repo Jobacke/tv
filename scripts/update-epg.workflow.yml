@@ -1,0 +1,26 @@
+name: Täglicher EPG-, Fußball- & Netflix-Abruf
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Programmdaten aktualisieren
+        run: npm run fetch-data
+      - name: Änderungen committen und pushen
+        run: |
+          git config user.name "TV-Kurator Bot"
+          git config user.email "bot@tv-kurator.local"
+          git add data/
+          git diff --staged --quiet || (git commit -m "data: Automatisches 14-Tage TV- & Fußball-Update" && git push)

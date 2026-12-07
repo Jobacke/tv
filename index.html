@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>TV-Kurator – 14-Tage TV, Fußball &amp; Netflix</title>
+  <meta name="description" content="Persönlicher TV-Kurator für heute und die kommenden 14 Tage: Deutsches Free-TV, Sky Bundesliga, Champions League, Amazon Prime Fußball &amp; Netflix." />
+  <meta name="theme-color" content="#090b10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="24" height="24">
+            <rect x="3" y="6" width="26" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="2.4"/>
+            <path d="M11 27h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M14 11.5l6 3-6 3z" fill="#f59e0b"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-row">
+            <h1>TV-Kurator</h1>
+            <span class="version-badge" id="header-version" title="Aktive App-Version">v1.0.1</span>
+          </div>
+          <p class="brand-sub" id="data-freshness">Heute + 14 Tage • Free-TV, Fußball &amp; Netflix</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input type="search" id="global-search" placeholder="Suche über alle 15 Tage (Film, Verein, Thema)..." autocomplete="off" />
+          <button class="icon-clear hidden" id="clear-search" aria-label="Suche leeren">✕</button>
+        </div>
+        <button class="icon-btn" id="open-channels-btn" title="Lieblingssender verwalten" aria-label="Lieblingssender verwalten">
+          <span>★</span>
+        </button>
+        <button class="icon-btn" id="theme-toggle" title="Design wechseln (Dunkel / Hell)" aria-label="Design wechseln">
+          <span id="theme-icon">☀</span>
+        </button>
+      </div>
+    </div>
+
+    <nav class="desktop-nav" aria-label="Hauptnavigation">
+      <button class="nav-tab active" data-view="foryou">✨ Für dich</button>
+      <button class="nav-tab" data-view="tv">📺 Free-TV &amp; Programm</button>
+      <button class="nav-tab" data-view="football">⚽ Fußball <span class="nav-pill" id="nav-football-count">0</span></button>
+      <button class="nav-tab" data-view="netflix">🎬 Netflix <span class="nav-pill netflix" id="nav-netflix-count">0</span></button>
+      <button class="nav-tab" data-view="watchlist">🔖 Merkliste <span class="nav-pill amber" id="nav-watchlist-count">0</span></button>
+    </nav>
+
+    <div class="date-strip-wrap" id="date-strip-wrap">
+      <div class="date-strip" id="date-strip" role="tablist" aria-label="15-Tage-Auswahl"></div>
+    </div>
+  </header>
+
+  <main class="app-main" id="app-main">
+    <div class="loading-state" id="loading-state">
+      <div class="spinner"></div>
+      <p>Lade 14-Tage-Programm, Fußball-Spielplan &amp; Netflix Top 10…</p>
+    </div>
+    <div id="view-root"></div>
+  </main>
+
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <div>
+        <strong>TV-Kurator</strong> <span class="version-badge small" id="footer-version">v1.0.1</span>
+        <span class="footer-sep">•</span>
+        <span id="footer-meta">Daten werden geladen…</span>
+      </div>
+      <div class="footer-sources">
+        Quellen: Free-TV &amp; Sky/DAZN EPG • OpenLigaDB (BL &amp; UCL) • Netflix Tudum DE
+      </div>
+    </div>
+  </footer>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-nav" aria-label="Mobile Navigation">
+    <button class="mob-tab active" data-view="foryou">
+      <span class="mob-ico">✨</span>
+      <span>Für dich</span>
+    </button>
+    <button class="mob-tab" data-view="tv">
+      <span class="mob-ico">📺</span>
+      <span>TV</span>
+    </button>
+    <button class="mob-tab" data-view="football">
+      <span class="mob-ico">⚽</span>
+      <span>Fußball</span>
+    </button>
+    <button class="mob-tab" data-view="netflix">
+      <span class="mob-ico">🎬</span>
+      <span>Netflix</span>
+    </button>
+    <button class="mob-tab" data-view="watchlist">
+      <span class="mob-ico">🔖</span>
+      <span>Gemerkt <b id="mob-watchlist-badge"></b></span>
+    </button>
+  </nav>
+
+  <!-- Detail Modal -->
+  <div class="modal-backdrop hidden" id="detail-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-sheet">
+      <button class="modal-close" id="modal-close" aria-label="Schließen">✕</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Channel Favorites Modal -->
+  <div class="modal-backdrop hidden" id="channels-modal" role="dialog" aria-modal="true" aria-labelledby="channels-modal-title">
+    <div class="modal-sheet">
+      <button class="modal-close" id="channels-modal-close" aria-label="Schließen">✕</button>
+      <h2 id="channels-modal-title" class="modal-heading">★ Deine Lieblingssender</h2>
+      <p class="modal-lead">Wähle die Sender, die in „Für dich“ und im Favoriten-Filter bevorzugt angezeigt werden.</p>
+      <div class="channels-grid" id="channels-manager-list"></div>
+      <div class="modal-footer-actions">
+        <button class="btn btn-secondary" id="channels-reset-btn">Standard wiederherstellen</button>
+        <button class="btn btn-primary" id="channels-done-btn">Fertig</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
