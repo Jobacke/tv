@@ -1,4 +1,4 @@
-const CACHE_NAME = "tv-kurator-v1.0.1";
+const CACHE_NAME = "tv-kurator-v1.0.2";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -6,7 +6,8 @@ const APP_SHELL = [
   "./app.js",
   "./manifest.json",
   "./version.json",
-  "./icon.svg"
+  "./apple-touch-icon.png",
+  "./icons/icon-192.png"
 ];
 
 self.addEventListener("install", (event) => {

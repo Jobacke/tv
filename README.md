@@ -1,4 +1,4 @@
-# TV-Kurator (`v1.0.1`)
+# TV-Kurator (`v1.0.2`)
 
 Dein persönlicher **14-Tage TV-Kurator** (heute + die kommenden 14 Tage) als schnelle, installierbare Web-App (PWA) für iPhone & Desktop.
 

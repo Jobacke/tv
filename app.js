@@ -1,4 +1,4 @@
-const APP_VERSION = "v1.0.1";
+const APP_VERSION = "v1.0.2";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
