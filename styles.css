@@ -1640,47 +1640,33 @@ html, body {
 }
 
 .channel-row.dragging {
-  opacity: 0.45;
+  opacity: 0.96;
   border-color: var(--accent);
-}
-
-.channel-row.drag-target {
-  border-color: var(--accent);
-  box-shadow: 0 -2px 0 var(--accent);
+  background: var(--bg-card-hover);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  transform: scale(1.015);
+  position: relative;
+  z-index: 5;
 }
 
 .drag-handle {
-  color: var(--text-dim);
-  cursor: grab;
-  font-size: 0.95rem;
-  padding: 0 4px 0 0;
-  user-select: none;
-  flex-shrink: 0;
-}
-
-.ch-move-btn {
-  border: 1px solid var(--border);
-  background: transparent;
   color: var(--text-muted);
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  cursor: pointer;
-  font-size: 0.82rem;
-  font-weight: 700;
-  display: grid;
-  place-items: center;
-  touch-action: manipulation;
+  cursor: grab;
+  font-size: 1.15rem;
+  line-height: 1;
+  padding: 6px 10px 6px 4px;
+  margin-left: -4px;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
 }
 
-.ch-move-btn:hover:not(:disabled) {
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
-.ch-move-btn:disabled {
-  opacity: 0.28;
-  cursor: default;
+.drag-handle:active {
+  cursor: grabbing;
+  color: var(--accent);
 }
 
 .channel-row.disabled {

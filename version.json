@@ -1,6 +1,6 @@
 {
-  "version": "1.4.4",
+  "version": "1.4.5",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Block 'Rubriken' im TV-Tab auf allen Geräten entfernt – noch aufgeräumtere Programm-Ansicht"
+  "notes": "Sender-Reihenfolge direkt per Klicken, Halten & Ziehen (⋮⋮) auf iPhone Touch & Mac inkl. Auto-Scroll"
 }

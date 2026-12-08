@@ -18,7 +18,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.4.4";
+const APP_VERSION = "1.4.5";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -1566,36 +1566,24 @@ function openDetailModal(item) {
   });
 }
 
-function moveChannelInOrder(fromIdx, toIdx) {
-  const ordered = getOrderedChannels().map((c) => c.id);
-  if (toIdx < 0 || toIdx >= ordered.length || fromIdx === toIdx) return;
-  const [moved] = ordered.splice(fromIdx, 1);
-  ordered.splice(toIdx, 0, moved);
-  state.channelOrder = ordered;
-  saveJson(STORAGE_KEYS.channelOrder, state.channelOrder);
-  renderChannelsManagerList();
-}
-
 function renderChannelsManagerList() {
   const listEl = document.getElementById("channels-manager-list");
+  const modalSheet = listEl.closest(".modal-sheet");
   const enabledSet = getEnabledChannelSet();
   const favSet = new Set(state.favoriteChannels);
   const ordered = getOrderedChannels();
-  let draggedIdx = null;
 
-  listEl.innerHTML = ordered.map((ch, idx) => {
+  listEl.innerHTML = ordered.map((ch) => {
     const isOn = enabledSet.has(ch.id);
     const isFav = favSet.has(ch.id);
     return `
-      <div class="channel-row ${isOn ? "" : "disabled"}" draggable="true" data-ch-idx="${idx}">
+      <div class="channel-row ${isOn ? "" : "disabled"}" data-ch-id="${ch.id}">
+        <span class="drag-handle" title="Halten &amp; nach oben/unten ziehen" aria-label="Verschieben">⋮⋮</span>
         <div class="channel-row-left" data-mgr-enable="${ch.id}">
-          <span class="drag-handle" title="Ziehen zum Sortieren">⋮⋮</span>
           <span class="channel-dot" style="background:${ch.color}"></span>
           <span class="channel-row-name">${esc(ch.name)}</span>
         </div>
         <div class="channel-row-actions">
-          <button type="button" class="ch-move-btn" data-mgr-up="${idx}" ${idx === 0 ? "disabled" : ""} title="Nach oben">↑</button>
-          <button type="button" class="ch-move-btn" data-mgr-down="${idx}" ${idx === ordered.length - 1 ? "disabled" : ""} title="Nach unten">↓</button>
           <button type="button" class="fav-star-btn ${isFav ? "active" : ""}" data-mgr-fav="${ch.id}" title="Als Lieblingssender markieren">
             ${isFav ? "★" : "☆"}
           </button>
@@ -1607,43 +1595,63 @@ function renderChannelsManagerList() {
     `;
   }).join("");
 
-  listEl.querySelectorAll("[data-mgr-up]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const idx = Number(btn.dataset.mgrUp);
-      moveChannelInOrder(idx, idx - 1);
-    });
-  });
+  // Smooth Pointer Drag & Drop (funktioniert auf iPhone Touch UND Mac Maus/Trackpad!)
+  listEl.querySelectorAll(".drag-handle").forEach((handle) => {
+    handle.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      const row = handle.closest(".channel-row");
+      if (!row) return;
 
-  listEl.querySelectorAll("[data-mgr-down]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const idx = Number(btn.dataset.mgrDown);
-      moveChannelInOrder(idx, idx + 1);
-    });
-  });
-
-  listEl.querySelectorAll(".channel-row").forEach((row) => {
-    row.addEventListener("dragstart", () => {
-      draggedIdx = Number(row.dataset.chIdx);
+      handle.setPointerCapture(e.pointerId);
       row.classList.add("dragging");
-    });
-    row.addEventListener("dragend", () => {
-      row.classList.remove("dragging");
-      listEl.querySelectorAll(".drag-target").forEach((el) => el.classList.remove("drag-target"));
-    });
-    row.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      row.classList.add("drag-target");
-    });
-    row.addEventListener("dragleave", () => {
-      row.classList.remove("drag-target");
-    });
-    row.addEventListener("drop", (e) => {
-      e.preventDefault();
-      row.classList.remove("drag-target");
-      const targetIdx = Number(row.dataset.chIdx);
-      if (draggedIdx !== null && draggedIdx !== targetIdx) {
-        moveChannelInOrder(draggedIdx, targetIdx);
-      }
+
+      let scrollRaf = null;
+      let lastClientY = e.clientY;
+
+      const autoScroll = () => {
+        if (!modalSheet) return;
+        const rect = modalSheet.getBoundingClientRect();
+        const edge = 60;
+        if (lastClientY < rect.top + edge) {
+          modalSheet.scrollTop -= 9;
+        } else if (lastClientY > rect.bottom - edge) {
+          modalSheet.scrollTop += 9;
+        }
+        scrollRaf = requestAnimationFrame(autoScroll);
+      };
+      scrollRaf = requestAnimationFrame(autoScroll);
+
+      const onMove = (ev) => {
+        ev.preventDefault();
+        lastClientY = ev.clientY;
+        const siblings = [...listEl.querySelectorAll(".channel-row:not(.dragging)")];
+        let inserted = false;
+        for (const sib of siblings) {
+          const box = sib.getBoundingClientRect();
+          if (ev.clientY < box.top + box.height / 2) {
+            listEl.insertBefore(row, sib);
+            inserted = true;
+            break;
+          }
+        }
+        if (!inserted) listEl.appendChild(row);
+      };
+
+      const onEnd = () => {
+        cancelAnimationFrame(scrollRaf);
+        row.classList.remove("dragging");
+        handle.removeEventListener("pointermove", onMove);
+        handle.removeEventListener("pointerup", onEnd);
+        handle.removeEventListener("pointercancel", onEnd);
+
+        const newOrder = [...listEl.querySelectorAll(".channel-row")].map((r) => r.dataset.chId);
+        state.channelOrder = newOrder;
+        saveJson(STORAGE_KEYS.channelOrder, state.channelOrder);
+      };
+
+      handle.addEventListener("pointermove", onMove);
+      handle.addEventListener("pointerup", onEnd);
+      handle.addEventListener("pointercancel", onEnd);
     });
   });
 
