@@ -19,7 +19,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.5.5";
+const APP_VERSION = "1.5.6";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -1314,8 +1314,10 @@ function renderNetflixView() {
     state.radarTerms
   );
 
-  const recsMatchingType = recommendations.filter((r) => state.netflixTypeFilter === "all" || r.type === state.netflixTypeFilter);
-  const filteredRecs = recsMatchingType.slice(0, 18);
+  const recsMatchingType = recommendations
+    .filter((r) => state.netflixTypeFilter === "all" || r.type === state.netflixTypeFilter)
+    .sort((a, b) => (a.year || 9999) - (b.year || 9999) || b.matchPct - a.matchPct);
+  const filteredRecs = recsMatchingType;
 
   const q = state.netflixHistoryQuery.trim().toLowerCase();
   const watchingMatchingType = watchingList.filter((w) => state.netflixTypeFilter === "all" || w.type === state.netflixTypeFilter);
@@ -1430,30 +1432,22 @@ function renderNetflixView() {
       <section class="section-block">
         <div class="section-head">
           <h3 class="section-title">✨ Persönliche Empfehlungen für ${esc(prof.name)}</h3>
-          <span class="section-sub">Bereits gesehene Titel werden automatisch ausgeblendet • Bewerte Titel mit 👍/👎 für noch schärfere Treffer</span>
+          <span class="section-sub">Chronologisch (Älteste zuerst) • Tippe auf eine Kachel für Netflix-Start, Weitersehen, Gesehen &amp; Merkliste</span>
         </div>
         <div class="cards-grid">
           ${filteredRecs.map((r) => {
             const saved = isSaved(r.id);
             return `
-              <article class="nf-rec-card">
+              <article class="nf-rec-card" data-open-rec="${esc(r.id)}" style="cursor:pointer;">
                 <div class="card-top">
                   <span class="match-badge">${r.matchPct} % Match</span>
-                  <span class="time-label">${esc(r.type)}${r.year ? ` • ${r.year}` : ""}</span>
+                  <span class="time-label">${esc(r.type)}${r.year ? ` • ${r.year}` : ""}${saved ? " • ★" : ""}</span>
                 </div>
                 <h3 class="card-title">${esc(r.title)}</h3>
                 <div class="card-subtitle">💡 ${esc(r.reason)}</div>
                 <p class="card-desc">${esc(r.desc)}</p>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px;">
                   ${r.genres.slice(0, 3).map((g) => `<span class="genre-tag">${esc(g)}</span>`).join("")}
-                </div>
-                <div class="card-foot">
-                  <a class="mini-btn" href="${esc(r.url)}" target="_blank" rel="noopener">Auf Netflix ↗</a>
-                  <div class="card-mini-actions">
-                    <button class="mini-btn" data-nf-quick-add="${esc(r.title)}" data-nf-quick-type="${esc(r.type)}" data-nf-quick-status="watching" title="Auf Weitersehen setzen">▶ Schau ich</button>
-                    <button class="mini-btn" data-nf-quick-add="${esc(r.title)}" data-nf-quick-type="${esc(r.type)}" data-nf-quick-status="completed" title="Als schon gesehen markieren">✓ Gesehen</button>
-                    <button class="mini-btn ${saved ? "saved" : ""}" data-save-rec="${esc(r.id)}">${saved ? "★" : "☆"}</button>
-                  </div>
                 </div>
               </article>
             `;
@@ -1640,6 +1634,61 @@ function findProgram(id, dateStr) {
     if (found) return { ...found, date: dk };
   }
   return null;
+}
+
+function openNetflixRecModal(r) {
+  const modal = document.getElementById("detail-modal");
+  const body = document.getElementById("modal-body");
+  const saved = isSaved(r.id);
+
+  body.innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+      <span class="match-badge">${r.matchPct} % Match</span>
+      <span class="time-label">Netflix • ${esc(r.type)}${r.year ? ` • ${r.year}` : ""}</span>
+    </div>
+    <h2 id="modal-title" class="modal-heading">${esc(r.title)}</h2>
+    <div class="card-subtitle" style="margin:4px 0 10px;">💡 ${esc(r.reason)}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      ${(r.genres || []).map((g) => `<span class="genre-tag">${esc(g)}</span>`).join("")}
+    </div>
+    <p class="modal-desc">${esc(r.desc || "")}</p>
+    <div class="modal-actions">
+      <a class="btn btn-primary" href="${esc(r.url)}" target="_blank" rel="noopener">Auf Netflix öffnen ↗</a>
+      <button class="btn btn-secondary" id="rec-modal-watch">▶ Schau ich</button>
+      <button class="btn btn-secondary" id="rec-modal-seen">✓ Gesehen</button>
+      <button class="btn btn-secondary" id="rec-modal-save">${saved ? "★ Gemerkt" : "☆ Merken"}</button>
+    </div>
+  `;
+
+  modal.classList.remove("hidden");
+
+  document.getElementById("rec-modal-watch")?.addEventListener("click", () => {
+    upsertNfHistoryItem({ title: r.title, type: r.type, status: "watching" });
+    modal.classList.add("hidden");
+    renderActiveView();
+    showToast(`„${r.title}“ zu Weitersehen hinzugefügt`);
+  });
+
+  document.getElementById("rec-modal-seen")?.addEventListener("click", () => {
+    upsertNfHistoryItem({ title: r.title, type: r.type, status: "completed" });
+    modal.classList.add("hidden");
+    renderActiveView();
+    showToast(`„${r.title}“ als gesehen markiert`);
+  });
+
+  document.getElementById("rec-modal-save")?.addEventListener("click", () => {
+    toggleWatchlist({
+      id: r.id,
+      title: r.title,
+      subtitle: `Netflix Empfehlung (${r.matchPct} % Match) • ${r.type}`,
+      desc: r.desc,
+      channelName: "Netflix",
+      channelColor: "#e50914",
+      genre: r.type,
+      mediathek: r.url
+    });
+    openNetflixRecModal(r);
+  });
 }
 
 function openDetailModal(item) {
@@ -2161,6 +2210,16 @@ function bindViewEvents() {
       saveNfProfiles();
       renderActiveView();
       showToast("Titel aus Verlauf entfernt");
+    });
+  });
+
+  root.querySelectorAll("[data-open-rec]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const prof = getActiveNfProfile();
+      const { recommendations } = generateRecommendations(prof.history || [], state.netflix, state.radarTerms);
+      const r = recommendations.find((x) => x.id === el.dataset.openRec);
+      if (!r) return;
+      openNetflixRecModal(r);
     });
   });
 
