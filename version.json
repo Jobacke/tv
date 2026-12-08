@@ -1,6 +1,6 @@
 {
-  "version": "1.4.0",
+  "version": "1.4.1",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Gerät fest an ein Netflix-Profil binden (blendet den Profil-Umschalter aus, damit jedes iPhone sein eigenes Paket bleibt)"
+  "notes": "1-Klick-Button '📋 Kopplungslink einfügen & koppeln' direkt in der iPhone Home-Screen-App"
 }

@@ -18,7 +18,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.4.0";
+const APP_VERSION = "1.4.1";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -2358,9 +2358,56 @@ function initSyncModal() {
     document.getElementById("sync-key-input").value = generateSyncSecret();
   });
 
+  function parsePairingText(raw) {
+    try {
+      const u = new URL((raw || "").trim());
+      const syncUrl = u.searchParams.get("syncUrl");
+      const syncKey = u.searchParams.get("syncKey");
+      if (syncUrl && syncKey && syncUrl.startsWith("https://") && syncKey.length >= 6) {
+        return { url: syncUrl, key: syncKey };
+      }
+    } catch {}
+    return null;
+  }
+
+  async function applyPairingFromText(raw) {
+    const parsed = parsePairingText(raw);
+    if (!parsed) return false;
+    saveSyncConfig(parsed);
+    document.getElementById("sync-url-input").value = parsed.url;
+    document.getElementById("sync-key-input").value = parsed.key;
+    await forcePullFromCloud();
+    refreshSyncSettingsPane();
+    return true;
+  }
+
+  document.getElementById("sync-paste-link-btn")?.addEventListener("click", async () => {
+    let text = "";
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {}
+    if (text && (await applyPairingFromText(text))) return;
+    const manual = window.prompt("Kompletten iPhone-Kopplungslink hier einfügen:");
+    if (manual) {
+      const ok = await applyPairingFromText(manual);
+      if (!ok) showToast("Das war kein gültiger Kopplungslink.");
+    }
+  });
+
+  document.getElementById("sync-url-input")?.addEventListener("input", async (e) => {
+    const parsed = parsePairingText(e.target.value);
+    if (parsed) {
+      document.getElementById("sync-url-input").value = parsed.url;
+      document.getElementById("sync-key-input").value = parsed.key;
+      showToast("✓ Kopplungslink erkannt – URL & Schlüssel ausgefüllt!");
+    }
+  });
+
   document.getElementById("sync-config-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const url = document.getElementById("sync-url-input").value.trim();
+    const rawUrl = document.getElementById("sync-url-input").value.trim();
+    if (await applyPairingFromText(rawUrl)) return;
+    const url = rawUrl;
     const key = document.getElementById("sync-key-input").value.trim();
     if (!url.startsWith("https://") || key.length < 6) {
       showToast("Bitte gültige https://-URL und mind. 6 Zeichen Schlüssel eingeben.");
