@@ -1,6 +1,6 @@
 {
-  "version": "1.6.0",
-  "buildDate": "2026-12-08",
+  "version": "1.6.1",
+  "buildDate": "2026-12-09",
   "name": "Personal-TV",
-  "notes": "Modernes Netflix-Header-Redesign (N-Emblem, Segmented-Profile-Switcher & aufklappbarer 2-Schritte CSV-Refresh am Mac)"
+  "notes": "Mitternachts-Fix für '● Jetzt': zeigt auch alle laufenden Sendungen, die vor 00:00 Uhr begonnen haben"
 }

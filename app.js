@@ -19,7 +19,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.6.0";
+const APP_VERSION = "1.6.1";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -509,9 +509,13 @@ async function initData() {
 
   const visibleDates = getVisibleDates();
   const todayBerlin = getBerlinDateOffset(0);
+  const yesterdayBerlin = getBerlinDateOffset(-1);
   const hasToday = visibleDates.some((d) => d.date === todayBerlin);
   state.selectedDate = hasToday ? todayBerlin : (visibleDates[0]?.date || "");
-  await loadDay(state.selectedDate);
+  await Promise.all([
+    loadDay(state.selectedDate),
+    loadDay(yesterdayBerlin) // Für Sendungen, die vor Mitternacht begannen und nach 00:00 noch live laufen
+  ]);
 
   // Update counters & freshness
   const updated = new Date(state.meta.updatedAt);
@@ -1002,15 +1006,33 @@ function renderSearchView() {
   `;
 }
 
+function getLiveProgrammesNow() {
+  const todayStr = getBerlinDateOffset(0);
+  const yesterdayStr = getBerlinDateOffset(-1);
+  const pool = [
+    ...(state.daysCache.get(yesterdayStr)?.programmes || []).map((p) => ({ ...p, date: yesterdayStr })),
+    ...(state.daysCache.get(todayStr)?.programmes || []).map((p) => ({ ...p, date: todayStr }))
+  ];
+  const seen = new Set();
+  const live = [];
+  for (const p of pool) {
+    if (seen.has(p.id)) continue;
+    if (getLiveStatus(p.start, p.stop).isLive) {
+      seen.add(p.id);
+      live.push(p);
+    }
+  }
+  return live;
+}
+
 function renderForYouView() {
   const todayStr = getBerlinDateOffset(0);
-  const todayData = state.daysCache.get(todayStr) || state.daysCache.get(state.meta.dates[0]?.date) || { programmes: [] };
   const selectedData = state.daysCache.get(state.selectedDate) || { programmes: [] };
   const enabled = getEnabledChannelSet();
   const favSet = new Set(state.favoriteChannels.filter((id) => enabled.has(id)));
 
-  const liveNow = todayData.programmes
-    .filter((p) => enabled.has(p.channelId) && getLiveStatus(p.start, p.stop).isLive && (favSet.size ? favSet.has(p.channelId) : true))
+  const liveNow = getLiveProgrammesNow()
+    .filter((p) => enabled.has(p.channelId) && (favSet.size ? favSet.has(p.channelId) : true))
     .slice(0, 6);
 
   const primeTime = selectedData.programmes
@@ -1139,7 +1161,10 @@ function renderTvView() {
   // Clean out any selected channels that were disabled
   state.tvChannels = state.tvChannels.filter((id) => enabled.has(id));
 
-  let list = dayData.programmes.filter((p) => enabled.has(p.channelId));
+  // Im "● Jetzt"-Modus auch Sendungen einschließen, die vor Mitternacht gestartet sind und noch laufen!
+  let list = state.tvTimeMode === "now"
+    ? getLiveProgrammesNow().filter((p) => enabled.has(p.channelId))
+    : dayData.programmes.filter((p) => enabled.has(p.channelId));
 
   // 1. Multi-select Channel filter
   if (state.tvChannels.length > 0) {
@@ -1150,7 +1175,6 @@ function renderTvView() {
   // 2. Time filter
   const chOrder = getChannelOrderMap();
   if (state.tvTimeMode === "now") {
-    list = list.filter((p) => getLiveStatus(p.start, p.stop).isLive);
     list.sort((a, b) => (chOrder.get(a.channelId) ?? 999) - (chOrder.get(b.channelId) ?? 999));
   } else if (state.tvTimeMode === "primetime") {
     list = list.filter((p) => p.isPrimeTime);
