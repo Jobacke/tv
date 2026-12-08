@@ -1,6 +1,6 @@
 {
-  "version": "1.4.6",
+  "version": "1.4.7",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Tab-Reihenfolge geändert: TV → Netflix → Gemerkt → Fußball → Für dich"
+  "notes": "iPhone Touch Drag & Drop für Sender-Anfasser (⋮⋮) mit non-passive touchmove & Window-Listenern gefixt"
 }

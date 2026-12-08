@@ -1652,21 +1652,26 @@ html, body {
 .drag-handle {
   color: var(--text-muted);
   cursor: grab;
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   line-height: 1;
-  padding: 6px 10px 6px 4px;
-  margin-left: -4px;
+  min-width: 38px;
+  min-height: 36px;
+  margin: -4px 2px -4px -6px;
+  border-radius: 9px;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   touch-action: none;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
 }
 
 .drag-handle:active {
   cursor: grabbing;
   color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .channel-row.disabled {

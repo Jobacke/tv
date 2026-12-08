@@ -18,7 +18,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.4.6";
+const APP_VERSION = "1.4.7";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -1595,63 +1595,101 @@ function renderChannelsManagerList() {
     `;
   }).join("");
 
-  // Smooth Pointer Drag & Drop (funktioniert auf iPhone Touch UND Mac Maus/Trackpad!)
+  // Rock-solid Touch (iOS Safari) + Mouse Drag & Drop mit Window-Listenern (kein pointercancel bei DOM-Move!)
+  function startRowDrag(row, startClientY, isTouch) {
+    row.classList.add("dragging");
+    if (modalSheet) modalSheet.style.overflowY = "hidden";
+
+    let lastClientY = startClientY;
+    let scrollRaf = null;
+
+    const autoScroll = () => {
+      if (modalSheet) {
+        const rect = modalSheet.getBoundingClientRect();
+        const edge = 68;
+        if (lastClientY < rect.top + edge) {
+          modalSheet.scrollTop -= 10;
+        } else if (lastClientY > rect.bottom - edge) {
+          modalSheet.scrollTop += 10;
+        }
+      }
+      scrollRaf = requestAnimationFrame(autoScroll);
+    };
+    scrollRaf = requestAnimationFrame(autoScroll);
+
+    const reorderAtY = (clientY) => {
+      lastClientY = clientY;
+      const siblings = [...listEl.querySelectorAll(".channel-row:not(.dragging)")];
+      let targetBefore = null;
+      for (const sib of siblings) {
+        const box = sib.getBoundingClientRect();
+        if (clientY < box.top + box.height / 2) {
+          targetBefore = sib;
+          break;
+        }
+      }
+      if (targetBefore) {
+        if (row.nextElementSibling !== targetBefore) {
+          listEl.insertBefore(row, targetBefore);
+        }
+      } else if (listEl.lastElementChild !== row) {
+        listEl.appendChild(row);
+      }
+    };
+
+    const onTouchMove = (ev) => {
+      if (ev.cancelable) ev.preventDefault();
+      const t = ev.touches[0];
+      if (t) reorderAtY(t.clientY);
+    };
+
+    const onMouseMove = (ev) => {
+      ev.preventDefault();
+      reorderAtY(ev.clientY);
+    };
+
+    const finishDrag = () => {
+      cancelAnimationFrame(scrollRaf);
+      row.classList.remove("dragging");
+      if (modalSheet) modalSheet.style.overflowY = "";
+      if (isTouch) {
+        window.removeEventListener("touchmove", onTouchMove, { passive: false });
+        window.removeEventListener("touchend", finishDrag);
+        window.removeEventListener("touchcancel", finishDrag);
+      } else {
+        window.removeEventListener("mousemove", onMouseMove);
+        window.removeEventListener("mouseup", finishDrag);
+      }
+      const newOrder = [...listEl.querySelectorAll(".channel-row")].map((r) => r.dataset.chId);
+      state.channelOrder = newOrder;
+      saveJson(STORAGE_KEYS.channelOrder, state.channelOrder);
+    };
+
+    if (isTouch) {
+      window.addEventListener("touchmove", onTouchMove, { passive: false });
+      window.addEventListener("touchend", finishDrag);
+      window.addEventListener("touchcancel", finishDrag);
+    } else {
+      window.addEventListener("mousemove", onMouseMove);
+      window.addEventListener("mouseup", finishDrag);
+    }
+  }
+
   listEl.querySelectorAll(".drag-handle").forEach((handle) => {
-    handle.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
+    handle.addEventListener("touchstart", (e) => {
+      const row = handle.closest(".channel-row");
+      const t = e.touches[0];
+      if (!row || !t) return;
+      if (e.cancelable) e.preventDefault();
+      startRowDrag(row, t.clientY, true);
+    }, { passive: false });
+
+    handle.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
       const row = handle.closest(".channel-row");
       if (!row) return;
-
-      handle.setPointerCapture(e.pointerId);
-      row.classList.add("dragging");
-
-      let scrollRaf = null;
-      let lastClientY = e.clientY;
-
-      const autoScroll = () => {
-        if (!modalSheet) return;
-        const rect = modalSheet.getBoundingClientRect();
-        const edge = 60;
-        if (lastClientY < rect.top + edge) {
-          modalSheet.scrollTop -= 9;
-        } else if (lastClientY > rect.bottom - edge) {
-          modalSheet.scrollTop += 9;
-        }
-        scrollRaf = requestAnimationFrame(autoScroll);
-      };
-      scrollRaf = requestAnimationFrame(autoScroll);
-
-      const onMove = (ev) => {
-        ev.preventDefault();
-        lastClientY = ev.clientY;
-        const siblings = [...listEl.querySelectorAll(".channel-row:not(.dragging)")];
-        let inserted = false;
-        for (const sib of siblings) {
-          const box = sib.getBoundingClientRect();
-          if (ev.clientY < box.top + box.height / 2) {
-            listEl.insertBefore(row, sib);
-            inserted = true;
-            break;
-          }
-        }
-        if (!inserted) listEl.appendChild(row);
-      };
-
-      const onEnd = () => {
-        cancelAnimationFrame(scrollRaf);
-        row.classList.remove("dragging");
-        handle.removeEventListener("pointermove", onMove);
-        handle.removeEventListener("pointerup", onEnd);
-        handle.removeEventListener("pointercancel", onEnd);
-
-        const newOrder = [...listEl.querySelectorAll(".channel-row")].map((r) => r.dataset.chId);
-        state.channelOrder = newOrder;
-        saveJson(STORAGE_KEYS.channelOrder, state.channelOrder);
-      };
-
-      handle.addEventListener("pointermove", onMove);
-      handle.addEventListener("pointerup", onEnd);
-      handle.addEventListener("pointercancel", onEnd);
+      e.preventDefault();
+      startRowDrag(row, e.clientY, false);
     });
   });
 
