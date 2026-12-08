@@ -1404,17 +1404,20 @@ html, body {
   color: var(--text-muted);
 }
 
-.sync-field input {
+.sync-field input,
+.sync-select {
   background: var(--bg-card);
   border: 1px solid var(--border-strong);
   border-radius: 10px;
   padding: 9px 12px;
   color: var(--text);
   font-size: 0.86rem;
+  font-family: inherit;
   outline: none;
 }
 
-.sync-field input:focus {
+.sync-field input:focus,
+.sync-select:focus {
   border-color: var(--accent);
 }
 

@@ -1,6 +1,6 @@
 {
-  "version": "1.3.10",
+  "version": "1.4.0",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Schutz vor leerem Überschreiben beim Sync + direkte Buttons '⬇ Aus Cloud laden' und '⬆ In Cloud senden'"
+  "notes": "Gerät fest an ein Netflix-Profil binden (blendet den Profil-Umschalter aus, damit jedes iPhone sein eigenes Paket bleibt)"
 }

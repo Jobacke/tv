@@ -18,7 +18,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.3.10";
+const APP_VERSION = "1.4.0";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -28,7 +28,8 @@ const STORAGE_KEYS = {
   viewMode: "tvk_viewmode_v1",
   netflixProfiles: "tvk_nf_profiles_v1",
   netflixActiveProfile: "tvk_nf_active_profile_v1",
-  deviceName: "tvk_device_name_v1"
+  deviceName: "tvk_device_name_v1",
+  lockedProfile: "tvk_locked_nf_profile_v1"
 };
 
 const DEFAULT_RADAR = ["Tatort", "Bayern", "Champions League", "Doku", "Krimi", "Thriller"];
@@ -678,7 +679,29 @@ function renderMatchCard(m) {
   `;
 }
 
+function getLockedNfProfile() {
+  return (localStorage.getItem(STORAGE_KEYS.lockedProfile) || "").trim();
+}
+
+function setLockedNfProfile(profileName) {
+  const clean = (profileName || "").trim();
+  if (clean) {
+    localStorage.setItem(STORAGE_KEYS.lockedProfile, clean);
+    if (state.netflixProfiles[clean]) {
+      state.netflixActiveProfile = clean;
+      localStorage.setItem(STORAGE_KEYS.netflixActiveProfile, clean);
+    }
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.lockedProfile);
+  }
+}
+
 function getActiveNfProfile() {
+  const locked = getLockedNfProfile();
+  if (locked && state.netflixProfiles[locked]) {
+    state.netflixActiveProfile = locked;
+    return state.netflixProfiles[locked];
+  }
   if (!state.netflixProfiles[state.netflixActiveProfile]) {
     const firstKey = Object.keys(state.netflixProfiles)[0] || "Johannes";
     if (!state.netflixProfiles[firstKey]) {
@@ -1192,14 +1215,16 @@ function renderNetflixView() {
               : "Importiere deinen offiziellen Netflix-Verlauf (ohne Passwort) – für Weitersehen, Gesehen & persönliche Empfehlungen."}
           </span>
         </div>
-        <div class="nf-profile-switcher">
-          ${profileNames.map((name) => `
-            <button type="button" class="nf-profile-pill ${name === prof.name ? "active" : ""}" data-nf-profile="${esc(name)}">
-              👤 ${esc(name)}
-            </button>
-          `).join("")}
-          <button type="button" class="nf-profile-pill" id="nf-add-profile-btn">+ Profil</button>
-        </div>
+        ${getLockedNfProfile() ? "" : `
+          <div class="nf-profile-switcher">
+            ${profileNames.map((name) => `
+              <button type="button" class="nf-profile-pill ${name === prof.name ? "active" : ""}" data-nf-profile="${esc(name)}">
+                👤 ${esc(name)}
+              </button>
+            `).join("")}
+            <button type="button" class="nf-profile-pill" id="nf-add-profile-btn">+ Profil</button>
+          </div>
+        `}
       </div>
 
       <details class="nf-refresh-details">
@@ -2249,8 +2274,20 @@ function renderDeviceBadge() {
   }
 }
 
+function renderProfileLockSelect() {
+  const sel = document.getElementById("device-profile-lock");
+  if (!sel) return;
+  const locked = getLockedNfProfile();
+  const names = Object.keys(state.netflixProfiles);
+  sel.innerHTML = [
+    `<option value="" ${!locked ? "selected" : ""}>Alle Profile zeigen (Umschalter sichtbar)</option>`,
+    ...names.map((n) => `<option value="${esc(n)}" ${locked === n ? "selected" : ""}>Fest binden: Nur „${esc(n)}“</option>`)
+  ].join("");
+}
+
 function refreshSyncSettingsPane() {
   renderDeviceBadge();
+  renderProfileLockSelect();
   const cfg = loadSyncConfig();
   const urlInput = document.getElementById("sync-url-input");
   const keyInput = document.getElementById("sync-key-input");
@@ -2304,6 +2341,13 @@ function initSyncModal() {
     setDeviceName(val);
     document.getElementById("channels-modal")?.classList.add("hidden");
     showToast(`Gerätename gespeichert: ${getDeviceName()}`);
+  });
+
+  document.getElementById("device-profile-lock")?.addEventListener("change", (e) => {
+    const val = e.target.value;
+    setLockedNfProfile(val);
+    renderActiveView();
+    showToast(val ? `🔒 Gerät fest an Profil „${val}“ gebunden` : "Profil-Umschalter wieder für alle Profile aktiv");
   });
 
   document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
