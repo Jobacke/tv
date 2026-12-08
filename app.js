@@ -1,11 +1,19 @@
-const APP_VERSION = "1.1.1";
+import {
+  parseNetflixCsv,
+  generateRecommendations,
+  getDemoNetflixHistory
+} from "./netflix-engine.js?v=1.2.0";
+
+const APP_VERSION = "1.2.0";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
   radar: "tvk_radar_v1",
   favorites: "tvk_favorites_v1",
   enabledChannels: "tvk_enabled_channels_v1",
-  viewMode: "tvk_viewmode_v1"
+  viewMode: "tvk_viewmode_v1",
+  netflixProfiles: "tvk_nf_profiles_v1",
+  netflixActiveProfile: "tvk_nf_active_profile_v1"
 };
 
 const DEFAULT_RADAR = ["Tatort", "Bayern", "Champions League", "Doku", "Krimi", "Thriller"];
@@ -33,6 +41,13 @@ const state = {
   tvViewMode: localStorage.getItem(STORAGE_KEYS.viewMode) || "cards", // 'cards' | 'list' | 'compare'
   footballFilter: "all",
   netflixFilter: "all",
+  netflixSubTab: "foryou", // 'foryou' | 'watching' | 'seen' | 'top10'
+  netflixTypeFilter: "all", // 'all' | 'Film' | 'Serie'
+  netflixHistoryQuery: "",
+  netflixProfiles: loadJson(STORAGE_KEYS.netflixProfiles, {
+    Johannes: { name: "Johannes", history: [], importedAt: null }
+  }),
+  netflixActiveProfile: localStorage.getItem(STORAGE_KEYS.netflixActiveProfile) || "Johannes",
   watchlist: loadJson(STORAGE_KEYS.watchlist, []),
   radarTerms: loadJson(STORAGE_KEYS.radar, DEFAULT_RADAR),
   favoriteChannels: loadJson(STORAGE_KEYS.favorites, null),
@@ -423,13 +438,72 @@ function renderMatchCard(m) {
   `;
 }
 
+function getActiveNfProfile() {
+  if (!state.netflixProfiles[state.netflixActiveProfile]) {
+    const firstKey = Object.keys(state.netflixProfiles)[0] || "Johannes";
+    if (!state.netflixProfiles[firstKey]) {
+      state.netflixProfiles[firstKey] = { name: firstKey, history: [], importedAt: null };
+    }
+    state.netflixActiveProfile = firstKey;
+  }
+  return state.netflixProfiles[state.netflixActiveProfile];
+}
+
+function saveNfProfiles() {
+  saveJson(STORAGE_KEYS.netflixProfiles, state.netflixProfiles);
+  localStorage.setItem(STORAGE_KEYS.netflixActiveProfile, state.netflixActiveProfile);
+}
+
+function getNfHistoryStatus(title) {
+  const hist = getActiveNfProfile().history || [];
+  const low = (title || "").toLowerCase();
+  return hist.find((h) => h.title.toLowerCase() === low) || null;
+}
+
+function upsertNfHistoryItem({ title, type = "Serie", status = "watching", season = "", episode = "" }) {
+  const prof = getActiveNfProfile();
+  const cleanTitle = title.trim();
+  if (!cleanTitle) return;
+  const low = cleanTitle.toLowerCase();
+  const existing = prof.history.find((h) => h.title.toLowerCase() === low);
+  const today = getBerlinDateOffset(0);
+  if (existing) {
+    existing.status = status;
+    existing.lastWatched = today;
+    if (season) existing.lastSeason = season;
+    if (episode) existing.lastEpisode = episode;
+  } else {
+    prof.history.unshift({
+      id: `nf_hist_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: cleanTitle,
+      type,
+      episodesWatched: type === "Serie" ? 1 : 0,
+      lastSeason: season || (type === "Serie" ? "Staffel 1" : ""),
+      lastEpisode: episode,
+      lastWatched: today,
+      status,
+      rating: 0
+    });
+  }
+  saveNfProfiles();
+}
+
 function renderNetflixCard(item) {
   const saved = isSaved(item.id);
+  const histMatch = getNfHistoryStatus(item.title);
+  const statusTag = histMatch
+    ? (histMatch.status === "watching"
+      ? `<span class="watching-badge">▶ Am Schauen</span>`
+      : `<span class="seen-badge">✓ Gesehen</span>`)
+    : "";
   return `
     <article class="netflix-card" data-netflix-id="${esc(item.id)}">
       <div class="nf-rank">#${item.rank}</div>
       <div class="nf-body">
-        <div class="section-sub" style="color:#f87171;font-weight:700;">NETFLIX DE • ${esc(item.type.toUpperCase())}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:2px;">
+          <span class="section-sub" style="color:#f87171;font-weight:700;">NETFLIX DE • ${esc(item.type.toUpperCase())}</span>
+          ${statusTag}
+        </div>
         <h3 class="nf-title">${esc(item.title)}</h3>
         <p class="nf-sub">${esc(item.subtitle)}</p>
         <div class="card-mini-actions">
@@ -554,12 +628,36 @@ function renderForYouView() {
 
     <section class="section-block">
       <div class="section-head">
-        <h2 class="section-title">🎬 Netflix Top-Picks Deutschland</h2>
-        <button class="pill-btn" data-switch-view="netflix">Alle Top 10 →</button>
+        <h2 class="section-title">🎬 Netflix für ${esc(getActiveNfProfile().name)}</h2>
+        <button class="pill-btn" data-switch-view="netflix">Zum Netflix-Hub →</button>
       </div>
-      ${nfPicks.length
-        ? `<div class="netflix-grid">${nfPicks.map(renderNetflixCard).join("")}</div>`
-        : `<div class="empty-state">Netflix-Daten werden beim nächsten Update geladen.</div>`}
+      ${(() => {
+        const prof = getActiveNfProfile();
+        const watching = (prof.history || []).filter((h) => h.status === "watching").slice(0, 3);
+        if (watching.length) {
+          return `
+            <div class="cards-grid" style="margin-bottom:14px;">
+              ${watching.map((w) => `
+                <article class="nf-rec-card">
+                  <div class="card-top">
+                    <span class="watching-badge">▶ Weitersehen</span>
+                    <span class="time-label">${esc(w.lastWatched || "")}</span>
+                  </div>
+                  <h3 class="card-title">${esc(w.title)}</h3>
+                  <div class="card-subtitle">${esc([w.type, w.lastSeason, w.lastEpisode].filter(Boolean).join(" • "))}</div>
+                  <div class="card-foot">
+                    <a class="mini-btn" href="https://www.netflix.com/search?q=${encodeURIComponent(w.title)}" target="_blank" rel="noopener">▶ Fortsetzen ↗</a>
+                    <button class="mini-btn" data-nf-set-status="${esc(w.id)}" data-nf-next-status="completed">✓ Beendet</button>
+                  </div>
+                </article>
+              `).join("")}
+            </div>
+          `;
+        }
+        return nfPicks.length
+          ? `<div class="netflix-grid">${nfPicks.map(renderNetflixCard).join("")}</div>`
+          : `<div class="empty-state">Netflix-Daten werden beim nächsten Update geladen.</div>`;
+      })()}
     </section>
   `;
 }
@@ -815,40 +913,238 @@ function renderFootballView() {
 }
 
 function renderNetflixView() {
+  const prof = getActiveNfProfile();
+  const profileNames = Object.keys(state.netflixProfiles);
+  const history = prof.history || [];
+  const watchingList = history.filter((h) => h.status === "watching");
+  const seenList = history.filter((h) => h.status !== "watching");
+
+  const { profile: taste, recommendations } = generateRecommendations(
+    history,
+    state.netflix,
+    state.radarTerms
+  );
+
+  const filteredRecs = recommendations
+    .filter((r) => state.netflixTypeFilter === "all" || r.type === state.netflixTypeFilter)
+    .slice(0, 18);
+
+  const q = state.netflixHistoryQuery.trim().toLowerCase();
+  const filteredSeen = seenList.filter(
+    (s) => (!q || s.title.toLowerCase().includes(q)) && (state.netflixTypeFilter === "all" || s.type === state.netflixTypeFilter)
+  );
+  const filteredWatching = watchingList.filter(
+    (w) => (!q || w.title.toLowerCase().includes(q)) && (state.netflixTypeFilter === "all" || w.type === state.netflixTypeFilter)
+  );
+
   const films = state.netflix.films || [];
   const series = state.netflix.series || [];
-  const weekText = state.netflix.week ? `Offizielle Netflix-Charts Deutschland (Woche ${state.netflix.week})` : "Netflix Deutschland Top 10";
+  const weekText = state.netflix.week ? `Offizielle Netflix-Charts DE (Woche ${state.netflix.week})` : "Netflix Deutschland Top 10";
 
   return `
-    <div class="section-head">
-      <h2 class="section-title">🎬 Netflix Deutschland • Top 10 Kurator</h2>
-      <span class="section-sub">${esc(weekText)} • Jederzeit auf Abruf</span>
-    </div>
+    <section class="nf-profile-panel">
+      <div class="nf-profile-top">
+        <div>
+          <h2 class="section-title">🎬 Netflix-Zentrale • Profil „${esc(prof.name)}“</h2>
+          <span class="section-sub">
+            ${history.length > 0
+              ? `${watchingList.length} am Schauen • ${seenList.length} bereits gesehen${prof.importedAt ? ` • Import: ${esc(prof.importedAt)}` : ""} • 100 % lokal auf deinem Gerät`
+              : "Importiere deinen offiziellen Netflix-Verlauf (ohne Passwort) – für Weitersehen, Gesehen & persönliche Empfehlungen."}
+          </span>
+        </div>
+        <div class="nf-profile-switcher">
+          ${profileNames.map((name) => `
+            <button type="button" class="nf-profile-pill ${name === prof.name ? "active" : ""}" data-nf-profile="${esc(name)}">
+              👤 ${esc(name)}
+            </button>
+          `).join("")}
+          <button type="button" class="nf-profile-pill" id="nf-add-profile-btn">+ Profil</button>
+        </div>
+      </div>
+
+      <div class="nf-import-actions">
+        <a class="btn btn-secondary" href="https://www.netflix.com/viewingactivity" target="_blank" rel="noopener">
+          1. Netflix-Verlauf öffnen &amp; CSV laden ↗
+        </a>
+        <label class="btn btn-primary" style="cursor:pointer;">
+          2. NetflixViewingHistory.csv importieren
+          <input type="file" id="nf-csv-input" accept=".csv,text/csv" style="display:none;" />
+        </label>
+        ${history.length === 0 ? `<button type="button" class="btn btn-secondary" id="nf-load-demo-btn">✨ Beispieldaten testen</button>` : ""}
+        ${history.length > 0 ? `<button type="button" class="mini-btn" id="nf-clear-history-btn" title="Verlauf dieses Profils zurücksetzen">Verlauf leeren</button>` : ""}
+      </div>
+
+      <div class="nf-dna-bar">
+        <span>🧬 <strong>Deine Seh-DNA:</strong></span>
+        ${taste.topGenres.length
+          ? taste.topGenres.map((g) => `<span class="nf-dna-tag">${esc(g.genre)}</span>`).join("")
+          : `<span>Noch keine Verlaufsdaten – wir nutzen vorerst dein Stichwort-Radar &amp; die DE-Charts.</span>`}
+      </div>
+    </section>
 
     <div class="toolbar">
       <div class="filter-pills">
-        <button class="pill-btn netflix ${state.netflixFilter === "all" ? "active" : ""}" data-nf-filter="all">Alle Top 10 (${films.length + series.length})</button>
-        <button class="pill-btn netflix ${state.netflixFilter === "films" ? "active" : ""}" data-nf-filter="films">Top 10 Filme (${films.length})</button>
-        <button class="pill-btn netflix ${state.netflixFilter === "series" ? "active" : ""}" data-nf-filter="series">Top 10 Serien (${series.length})</button>
+        <button class="pill-btn netflix ${state.netflixSubTab === "foryou" ? "active" : ""}" data-nf-subtab="foryou">✨ Vorschläge (${recommendations.length})</button>
+        <button class="pill-btn netflix ${state.netflixSubTab === "watching" ? "active" : ""}" data-nf-subtab="watching">▶ Weitersehen (${watchingList.length})</button>
+        <button class="pill-btn netflix ${state.netflixSubTab === "seen" ? "active" : ""}" data-nf-subtab="seen">✅ Gesehen (${seenList.length})</button>
+        <button class="pill-btn netflix ${state.netflixSubTab === "top10" ? "active" : ""}" data-nf-subtab="top10">🔥 Top 10 DE (${films.length + series.length})</button>
       </div>
+      ${state.netflixSubTab !== "top10" ? `
+        <div class="filter-pills">
+          <button class="pill-btn ${state.netflixTypeFilter === "all" ? "active" : ""}" data-nf-type="all">Alle</button>
+          <button class="pill-btn ${state.netflixTypeFilter === "Serie" ? "active" : ""}" data-nf-type="Serie">Serien</button>
+          <button class="pill-btn ${state.netflixTypeFilter === "Film" ? "active" : ""}" data-nf-type="Film">Filme</button>
+        </div>
+      ` : ""}
     </div>
 
-    ${(state.netflixFilter === "all" || state.netflixFilter === "films") ? `
+    ${(state.netflixSubTab === "watching" || state.netflixSubTab === "seen") ? `
+      <form class="nf-manual-form" id="nf-manual-form">
+        <input type="text" id="nf-manual-title" placeholder="Film oder Serie schnell eintragen (z. B. Dark, Severance…)" required />
+        <select id="nf-manual-type">
+          <option value="Serie">Serie</option>
+          <option value="Film">Film</option>
+        </select>
+        <select id="nf-manual-status">
+          <option value="watching" ${state.netflixSubTab === "watching" ? "selected" : ""}>▶ Weitersehen</option>
+          <option value="completed" ${state.netflixSubTab === "seen" ? "selected" : ""}>✅ Gesehen</option>
+        </select>
+        <button type="submit" class="btn btn-primary">+ Eintragen</button>
+      </form>
+    ` : ""}
+
+    ${state.netflixSubTab === "foryou" ? `
       <section class="section-block">
-        <h3 class="section-title" style="margin-bottom:12px;">🍿 Top 10 Filme in Deutschland</h3>
-        ${films.length
-          ? `<div class="netflix-grid">${films.map(renderNetflixCard).join("")}</div>`
-          : `<div class="empty-state">Noch keine Netflix-Film-Daten vorhanden.</div>`}
+        <div class="section-head">
+          <h3 class="section-title">✨ Persönliche Empfehlungen für ${esc(prof.name)}</h3>
+          <span class="section-sub">Bereits gesehene Titel werden automatisch ausgeblendet • Bewerte Titel mit 👍/👎 für noch schärfere Treffer</span>
+        </div>
+        <div class="cards-grid">
+          ${filteredRecs.map((r) => {
+            const saved = isSaved(r.id);
+            return `
+              <article class="nf-rec-card">
+                <div class="card-top">
+                  <span class="match-badge">${r.matchPct} % Match</span>
+                  <span class="time-label">${esc(r.type)}${r.year ? ` • ${r.year}` : ""}</span>
+                </div>
+                <h3 class="card-title">${esc(r.title)}</h3>
+                <div class="card-subtitle">💡 ${esc(r.reason)}</div>
+                <p class="card-desc">${esc(r.desc)}</p>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  ${r.genres.slice(0, 3).map((g) => `<span class="genre-tag">${esc(g)}</span>`).join("")}
+                </div>
+                <div class="card-foot">
+                  <a class="mini-btn" href="${esc(r.url)}" target="_blank" rel="noopener">Auf Netflix ↗</a>
+                  <div class="card-mini-actions">
+                    <button class="mini-btn" data-nf-quick-add="${esc(r.title)}" data-nf-quick-type="${esc(r.type)}" data-nf-quick-status="watching" title="Auf Weitersehen setzen">▶ Schau ich</button>
+                    <button class="mini-btn" data-nf-quick-add="${esc(r.title)}" data-nf-quick-type="${esc(r.type)}" data-nf-quick-status="completed" title="Als schon gesehen markieren">✓ Gesehen</button>
+                    <button class="mini-btn ${saved ? "saved" : ""}" data-save-rec="${esc(r.id)}">${saved ? "★" : "☆"}</button>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join("")}
+        </div>
       </section>
     ` : ""}
 
-    ${(state.netflixFilter === "all" || state.netflixFilter === "series") ? `
+    ${state.netflixSubTab === "watching" ? `
       <section class="section-block">
-        <h3 class="section-title" style="margin-bottom:12px;">📺 Top 10 Serien in Deutschland</h3>
-        ${series.length
-          ? `<div class="netflix-grid">${series.map(renderNetflixCard).join("")}</div>`
-          : `<div class="empty-state">Noch keine Netflix-Serien-Daten vorhanden.</div>`}
+        <div class="section-head">
+          <h3 class="section-title">▶ Weitersehen (noch nicht zu Ende gesehen)</h3>
+          <span class="section-sub">${filteredWatching.length} aktive Titel</span>
+        </div>
+        ${filteredWatching.length ? `
+          <div class="cards-grid">
+            ${filteredWatching.map((w) => `
+              <article class="nf-rec-card">
+                <div class="card-top">
+                  <span class="watching-badge">▶ Am Schauen</span>
+                  <span class="time-label">${w.lastWatched ? `Zuletzt ${esc(w.lastWatched)}` : esc(w.type)}</span>
+                </div>
+                <h3 class="card-title">${esc(w.title)}</h3>
+                <div class="card-subtitle">
+                  ${esc([w.type, w.lastSeason, w.lastEpisode, w.episodesWatched ? `${w.episodesWatched} Folge${w.episodesWatched > 1 ? "n" : ""}` : ""].filter(Boolean).join(" • "))}
+                </div>
+                <div class="card-foot">
+                  <a class="mini-btn" href="https://www.netflix.com/search?q=${encodeURIComponent(w.title)}" target="_blank" rel="noopener">▶ Fortsetzen ↗</a>
+                  <div class="card-mini-actions">
+                    <button class="mini-btn ${w.rating === 1 ? "saved" : ""}" data-nf-rate="${esc(w.id)}" data-nf-rate-val="1" title="Gefällt mir">👍</button>
+                    <button class="mini-btn" data-nf-set-status="${esc(w.id)}" data-nf-next-status="completed">✓ Beendet</button>
+                  </div>
+                </div>
+              </article>
+            `).join("")}
+          </div>
+        ` : `<div class="empty-state">Aktuell keine angefangenen Titel in diesem Profil. Importiere oben deine <strong>NetflixViewingHistory.csv</strong> oder trage einen Titel manuell ein.</div>`}
       </section>
+    ` : ""}
+
+    ${state.netflixSubTab === "seen" ? `
+      <section class="section-block">
+        <div class="section-head">
+          <h3 class="section-title">✅ Bereits gesehen (${filteredSeen.length})</h3>
+          <input type="search" id="nf-history-search" value="${esc(state.netflixHistoryQuery)}" placeholder="Im Verlauf filtern…" style="background:var(--bg-card);border:1px solid var(--border);border-radius:999px;padding:6px 13px;color:var(--text);font-size:0.84rem;" />
+        </div>
+        ${filteredSeen.length ? `
+          <div class="cards-grid">
+            ${filteredSeen.slice(0, 90).map((s) => `
+              <article class="nf-rec-card">
+                <div class="card-top">
+                  <span class="seen-badge">✓ Gesehen</span>
+                  <span class="time-label">${esc(s.lastWatched || "")}</span>
+                </div>
+                <h3 class="card-title">${esc(s.title)}</h3>
+                <div class="card-subtitle">
+                  ${esc([s.type, s.episodesWatched ? `${s.episodesWatched} Folge${s.episodesWatched > 1 ? "n" : ""}` : "", s.lastSeason].filter(Boolean).join(" • "))}
+                </div>
+                <div class="card-foot">
+                  <div class="card-mini-actions">
+                    <button class="mini-btn ${s.rating === 1 ? "saved" : ""}" data-nf-rate="${esc(s.id)}" data-nf-rate-val="1" title="Top – mehr davon empfehlen">👍 Top</button>
+                    <button class="mini-btn ${s.rating === -1 ? "saved" : ""}" data-nf-rate="${esc(s.id)}" data-nf-rate-val="-1" title="Weniger davon empfehlen">👎</button>
+                  </div>
+                  <div class="card-mini-actions">
+                    <button class="mini-btn" data-nf-set-status="${esc(s.id)}" data-nf-next-status="watching" title="Zurück zu Weitersehen">▶ Weiter</button>
+                    <button class="mini-btn" data-nf-delete="${esc(s.id)}" title="Entfernen">✕</button>
+                  </div>
+                </div>
+              </article>
+            `).join("")}
+          </div>
+        ` : `<div class="empty-state">Noch keine gesehenen Titel gespeichert. Importiere oben deine offizielle <strong>NetflixViewingHistory.csv</strong>!</div>`}
+      </section>
+    ` : ""}
+
+    ${state.netflixSubTab === "top10" ? `
+      <div class="section-head" style="margin-bottom:10px;">
+        <span class="section-sub">${esc(weekText)} • Titel aus deinem Profil werden automatisch als ✓ Gesehen / ▶ Am Schauen markiert</span>
+      </div>
+      <div class="toolbar">
+        <div class="filter-pills">
+          <button class="pill-btn netflix ${state.netflixFilter === "all" ? "active" : ""}" data-nf-filter="all">Alle Top 10 (${films.length + series.length})</button>
+          <button class="pill-btn netflix ${state.netflixFilter === "films" ? "active" : ""}" data-nf-filter="films">Top 10 Filme (${films.length})</button>
+          <button class="pill-btn netflix ${state.netflixFilter === "series" ? "active" : ""}" data-nf-filter="series">Top 10 Serien (${series.length})</button>
+        </div>
+      </div>
+
+      ${(state.netflixFilter === "all" || state.netflixFilter === "films") ? `
+        <section class="section-block">
+          <h3 class="section-title" style="margin-bottom:12px;">🍿 Top 10 Filme in Deutschland</h3>
+          ${films.length
+            ? `<div class="netflix-grid">${films.map(renderNetflixCard).join("")}</div>`
+            : `<div class="empty-state">Noch keine Netflix-Film-Daten vorhanden.</div>`}
+        </section>
+      ` : ""}
+
+      ${(state.netflixFilter === "all" || state.netflixFilter === "series") ? `
+        <section class="section-block">
+          <h3 class="section-title" style="margin-bottom:12px;">📺 Top 10 Serien in Deutschland</h3>
+          ${series.length
+            ? `<div class="netflix-grid">${series.map(renderNetflixCard).join("")}</div>`
+            : `<div class="empty-state">Noch keine Netflix-Serien-Daten vorhanden.</div>`}
+        </section>
+      ` : ""}
     ` : ""}
   `;
 }
@@ -1153,6 +1449,177 @@ function bindViewEvents() {
     btn.addEventListener("click", () => {
       state.netflixFilter = btn.dataset.nfFilter;
       renderActiveView();
+    });
+  });
+
+  // Netflix Personal Hub Events
+  root.querySelectorAll("[data-nf-subtab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.netflixSubTab = btn.dataset.nfSubtab;
+      renderActiveView();
+    });
+  });
+
+  root.querySelectorAll("[data-nf-type]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.netflixTypeFilter = btn.dataset.nfType;
+      renderActiveView();
+    });
+  });
+
+  root.querySelectorAll("[data-nf-profile]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.netflixActiveProfile = btn.dataset.nfProfile;
+      saveNfProfiles();
+      renderActiveView();
+      showToast(`Netflix-Profil „${state.netflixActiveProfile}“ aktiv`);
+    });
+  });
+
+  root.querySelector("#nf-add-profile-btn")?.addEventListener("click", () => {
+    const name = window.prompt("Name für das neue Netflix-Profil (z. B. Partner, Familie):");
+    const clean = (name || "").trim();
+    if (!clean) return;
+    if (!state.netflixProfiles[clean]) {
+      state.netflixProfiles[clean] = { name: clean, history: [], importedAt: null };
+    }
+    state.netflixActiveProfile = clean;
+    saveNfProfiles();
+    renderActiveView();
+    showToast(`Profil „${clean}“ angelegt`);
+  });
+
+  root.querySelector("#nf-csv-input")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = parseNetflixCsv(text);
+      if (!parsed.length) {
+        showToast("Keine gültigen Netflix-Einträge in der CSV gefunden.");
+        return;
+      }
+      const prof = getActiveNfProfile();
+      // Preserve existing user ratings & manual status overrides
+      const prevMap = new Map((prof.history || []).map((h) => [h.title.toLowerCase(), h]));
+      prof.history = parsed.map((item) => {
+        const prev = prevMap.get(item.title.toLowerCase());
+        if (prev) {
+          return { ...item, rating: prev.rating || 0, status: prev.status || item.status };
+        }
+        return item;
+      });
+      prof.importedAt = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date());
+      saveNfProfiles();
+      renderActiveView();
+      showToast(`✓ ${parsed.length} Filme & Serien für „${prof.name}“ importiert!`);
+    } catch {
+      showToast("CSV konnte nicht gelesen werden.");
+    }
+  });
+
+  root.querySelector("#nf-load-demo-btn")?.addEventListener("click", () => {
+    const prof = getActiveNfProfile();
+    prof.history = getDemoNetflixHistory();
+    prof.importedAt = "Demo";
+    saveNfProfiles();
+    renderActiveView();
+    showToast("Beispieldaten geladen – schau dir deine Match-Vorschläge an!");
+  });
+
+  root.querySelector("#nf-clear-history-btn")?.addEventListener("click", () => {
+    const prof = getActiveNfProfile();
+    prof.history = [];
+    prof.importedAt = null;
+    saveNfProfiles();
+    renderActiveView();
+    showToast(`Verlauf für „${prof.name}“ geleert`);
+  });
+
+  root.querySelector("#nf-manual-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const title = root.querySelector("#nf-manual-title").value.trim();
+    const type = root.querySelector("#nf-manual-type").value;
+    const status = root.querySelector("#nf-manual-status").value;
+    if (!title) return;
+    upsertNfHistoryItem({ title, type, status });
+    renderActiveView();
+    showToast(`„${title}“ gespeichert`);
+  });
+
+  root.querySelector("#nf-history-search")?.addEventListener("input", (e) => {
+    state.netflixHistoryQuery = e.target.value;
+    renderActiveView();
+    const el = document.getElementById("nf-history-search");
+    if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+  });
+
+  root.querySelectorAll("[data-nf-quick-add]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const title = btn.dataset.nfQuickAdd;
+      const type = btn.dataset.nfQuickType || "Serie";
+      const status = btn.dataset.nfQuickStatus || "watching";
+      upsertNfHistoryItem({ title, type, status });
+      renderActiveView();
+      showToast(status === "watching" ? `„${title}“ zu Weitersehen hinzugefügt` : `„${title}“ als gesehen markiert`);
+    });
+  });
+
+  root.querySelectorAll("[data-nf-set-status]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.nfSetStatus;
+      const next = btn.dataset.nfNextStatus;
+      const prof = getActiveNfProfile();
+      const item = prof.history.find((h) => h.id === id);
+      if (!item) return;
+      item.status = next;
+      saveNfProfiles();
+      renderActiveView();
+      showToast(next === "completed" ? `„${item.title}“ als beendet markiert` : `„${item.title}“ zurück auf Weitersehen`);
+    });
+  });
+
+  root.querySelectorAll("[data-nf-rate]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.nfRate;
+      const val = Number(btn.dataset.nfRateVal);
+      const prof = getActiveNfProfile();
+      const item = prof.history.find((h) => h.id === id);
+      if (!item) return;
+      item.rating = item.rating === val ? 0 : val;
+      saveNfProfiles();
+      renderActiveView();
+      showToast(item.rating === 1 ? "👍 Top – Empfehlungen verfeinert!" : item.rating === -1 ? "👎 Weniger davon empfohlen" : "Bewertung entfernt");
+    });
+  });
+
+  root.querySelectorAll("[data-nf-delete]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.nfDelete;
+      const prof = getActiveNfProfile();
+      prof.history = prof.history.filter((h) => h.id !== id);
+      saveNfProfiles();
+      renderActiveView();
+      showToast("Titel aus Verlauf entfernt");
+    });
+  });
+
+  root.querySelectorAll("[data-save-rec]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const prof = getActiveNfProfile();
+      const { recommendations } = generateRecommendations(prof.history || [], state.netflix, state.radarTerms);
+      const r = recommendations.find((x) => x.id === btn.dataset.saveRec);
+      if (!r) return;
+      toggleWatchlist({
+        id: r.id,
+        title: r.title,
+        subtitle: `Netflix Empfehlung (${r.matchPct} % Match) • ${r.type}`,
+        desc: r.desc,
+        channelName: "Netflix",
+        channelColor: "#e50914",
+        genre: r.type,
+        mediathek: r.url
+      });
     });
   });
 
