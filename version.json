@@ -1,6 +1,6 @@
 {
-  "version": "1.3.3",
+  "version": "1.3.4",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Safari/Mac Cloud-Sync Fix: JSONP-Fallback (GET) + no-cors-Fallback (POST) wie im Freizeit-Board"
+  "notes": "Geräte-Sync & Kopplung sauber unter ⚙ Einstellungen versteckt + aufgeräumter Header & zuklappbarer CSV-Refresh"
 }

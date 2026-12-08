@@ -17,7 +17,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.3";
 
-const APP_VERSION = "1.3.3";
+const APP_VERSION = "1.3.4";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -147,27 +147,15 @@ function applySyncPayload(remote, ts) {
 }
 
 function updateSyncUi() {
-  const pill = document.getElementById("open-sync-btn");
-  const label = document.getElementById("sync-status-label");
-  if (!pill || !label) return;
-  pill.classList.remove("synced", "syncing", "error");
+  const footerSync = document.getElementById("footer-sync-status");
+  if (!footerSync) return;
   if (!isSyncConfigured()) {
-    label.textContent = "☁️ Sync";
+    footerSync.textContent = "";
     return;
   }
-  if (cloudSyncStatus === "syncing") {
-    pill.classList.add("syncing");
-    label.textContent = "Sync…";
-  } else if (cloudSyncStatus === "synced") {
-    pill.classList.add("synced");
-    label.textContent = "☁️ Aktiv";
-  } else if (cloudSyncStatus === "error") {
-    pill.classList.add("error");
-    label.textContent = "☁️ Fehler";
-  } else {
-    pill.classList.add("synced");
-    label.textContent = "☁️ Bereit";
-  }
+  if (cloudSyncStatus === "syncing") footerSync.textContent = "☁️ Sync… •";
+  else if (cloudSyncStatus === "error") footerSync.textContent = "☁️ Sync-Fehler •";
+  else footerSync.textContent = "☁️ Synchron •";
 }
 
 function scheduleCloudPush(ts = Date.now()) {
@@ -1125,23 +1113,26 @@ function renderNetflixView() {
         </div>
       </div>
 
-      <div class="nf-dropzone" id="nf-dropzone">
-        <div class="nf-dropzone-text">
-          <span class="nf-dropzone-title">⚡ 10-Sekunden-Refresh am Mac (für „${esc(prof.name)}“)</span>
-          <span class="nf-dropzone-sub">1. Verlauf bei Netflix laden → 2. <code>NetflixViewingHistory.csv</code> einfach hier hineinziehen (oder auswählen). ${isSyncConfigured() ? "☁️ Wird sofort aufs iPhone synchronisiert!" : "Tipp: Oben über ☁️ Sync automatisch aufs iPhone spiegeln."}</span>
+      <details class="nf-refresh-details" ${history.length === 0 ? "open" : ""}>
+        <summary>⚡ 10-Sekunden-Refresh (Netflix-CSV für „${esc(prof.name)}“ aktualisieren)</summary>
+        <div class="nf-dropzone" id="nf-dropzone">
+          <div class="nf-dropzone-text">
+            <span class="nf-dropzone-title">CSV-Update am Mac für „${esc(prof.name)}“</span>
+            <span class="nf-dropzone-sub">1. Verlauf bei Netflix laden → 2. <code>NetflixViewingHistory.csv</code> hier hineinziehen (oder auswählen). ${isSyncConfigured() ? "☁️ Danach automatisch auf allen iPhones aktuell." : ""}</span>
+          </div>
+          <div class="nf-import-actions">
+            <a class="btn btn-secondary" href="https://www.netflix.com/viewingactivity" target="_blank" rel="noopener">
+              1. Netflix-Verlauf öffnen ↗
+            </a>
+            <label class="btn btn-primary" style="cursor:pointer;">
+              2. CSV auswählen / droppen
+              <input type="file" id="nf-csv-input" accept=".csv,text/csv" style="display:none;" />
+            </label>
+            ${history.length === 0 ? `<button type="button" class="btn btn-secondary" id="nf-load-demo-btn">✨ Demo</button>` : ""}
+            ${history.length > 0 ? `<button type="button" class="mini-btn" id="nf-clear-history-btn" title="Verlauf dieses Profils zurücksetzen">Leeren</button>` : ""}
+          </div>
         </div>
-        <div class="nf-import-actions">
-          <a class="btn btn-secondary" href="https://www.netflix.com/viewingactivity" target="_blank" rel="noopener">
-            1. Netflix-Verlauf öffnen ↗
-          </a>
-          <label class="btn btn-primary" style="cursor:pointer;">
-            2. CSV auswählen / droppen
-            <input type="file" id="nf-csv-input" accept=".csv,text/csv" style="display:none;" />
-          </label>
-          ${history.length === 0 ? `<button type="button" class="btn btn-secondary" id="nf-load-demo-btn">✨ Demo</button>` : ""}
-          ${history.length > 0 ? `<button type="button" class="mini-btn" id="nf-clear-history-btn" title="Verlauf dieses Profils zurücksetzen">Leeren</button>` : ""}
-        </div>
-      </div>
+      </details>
 
       <div class="nf-dna-bar">
         <span>🧬 <strong>Deine Seh-DNA:</strong></span>
@@ -1488,6 +1479,7 @@ function renderChannelsManagerList() {
 
 function openChannelsModal() {
   renderChannelsManagerList();
+  switchSettingsTab("channels");
   document.getElementById("channels-modal").classList.remove("hidden");
 }
 
@@ -2133,34 +2125,49 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-function openSyncModal() {
-  const modal = document.getElementById("sync-modal");
+function refreshSyncSettingsPane() {
   const cfg = loadSyncConfig();
   const urlInput = document.getElementById("sync-url-input");
   const keyInput = document.getElementById("sync-key-input");
   const statusBox = document.getElementById("sync-modal-status");
-  const pairingBox = document.getElementById("sync-pairing-box");
+  const copyLinkBtn = document.getElementById("sync-copy-link-btn");
+  const shareLinkBtn = document.getElementById("sync-share-link-btn");
+  const details = document.getElementById("sync-config-details");
 
-  urlInput.value = cfg.url || "";
-  keyInput.value = cfg.key || "";
+  if (urlInput) urlInput.value = cfg.url || "";
+  if (keyInput) keyInput.value = cfg.key || "";
 
   const configured = isSyncConfigured();
   const ts = getLocalSyncTs();
   const tsText = ts ? new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(ts)) : "noch nie";
-  statusBox.innerHTML = configured
-    ? `✅ <strong>Cloud-Sync aktiv</strong> • Letzter Stand: ${tsText} Uhr • Alle Änderungen (Netflix-Profile, Merkliste, Radar, Sender) werden automatisch zwischen Mac &amp; iPhone abgeglichen.`
-    : `ℹ️ <strong>Noch lokal:</strong> Trage einmalig deine Google Apps Script Web-App-URL &amp; deinen Schlüssel ein – danach genügt auf Mac &amp; iPhone einfach der Aufruf von <code>tv.vjbackhaus.de</code>.`;
+  if (statusBox) {
+    statusBox.innerHTML = configured
+      ? `✅ <strong>Geräte-Sync aktiv</strong> • Letzter Abgleich: ${tsText} Uhr • Einmal am Mac aktualisiert → automatisch auf allen gekoppelten iPhones beim nächsten Öffnen.`
+      : `ℹ️ <strong>Noch nicht gekoppelt:</strong> Öffne unten „Verbindung & Kopplung bearbeiten“, um Google Apps Script einmalig einzutragen.`;
+  }
+  copyLinkBtn?.classList.toggle("hidden", !configured);
+  shareLinkBtn?.classList.toggle("hidden", !configured);
+  if (details && !configured) details.open = true;
+}
 
-  pairingBox.classList.toggle("hidden", !configured);
-  modal.classList.remove("hidden");
+function switchSettingsTab(tabName = "channels") {
+  document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.settingsTab === tabName);
+  });
+  document.getElementById("settings-pane-channels")?.classList.toggle("hidden", tabName !== "channels");
+  document.getElementById("settings-pane-sync")?.classList.toggle("hidden", tabName !== "sync");
+  if (tabName === "sync") refreshSyncSettingsPane();
+}
+
+function openSyncModal() {
+  renderChannelsManagerList();
+  switchSettingsTab("sync");
+  document.getElementById("channels-modal").classList.remove("hidden");
 }
 
 function initSyncModal() {
-  const modal = document.getElementById("sync-modal");
-  document.getElementById("open-sync-btn")?.addEventListener("click", openSyncModal);
-  document.getElementById("sync-modal-close")?.addEventListener("click", () => modal.classList.add("hidden"));
-  modal?.addEventListener("click", (e) => {
-    if (e.target === modal) modal.classList.add("hidden");
+  document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => switchSettingsTab(btn.dataset.settingsTab));
   });
 
   document.getElementById("sync-gen-key-btn")?.addEventListener("click", () => {
@@ -2177,12 +2184,12 @@ function initSyncModal() {
     }
     saveSyncConfig({ url, key });
     await syncWithCloud(true);
-    openSyncModal();
+    refreshSyncSettingsPane();
   });
 
   document.getElementById("sync-now-btn")?.addEventListener("click", async () => {
     await syncWithCloud(true);
-    openSyncModal();
+    refreshSyncSettingsPane();
   });
 
   document.getElementById("sync-copy-link-btn")?.addEventListener("click", async () => {
@@ -2239,13 +2246,12 @@ function initSyncModal() {
       applySyncPayload(payload, Date.now());
       scheduleCloudPush(Date.now());
       showToast("✓ Backup erfolgreich eingespielt!");
-      modal.classList.add("hidden");
+      document.getElementById("channels-modal")?.classList.add("hidden");
     } catch {
       showToast("Backup-Datei konnte nicht gelesen werden.");
     }
   });
 
-  // Check for 1-Click iPhone Pairing Link in URL
   const pairedNow = consumePairingLinkFromUrl();
   updateSyncUi();
   if (pairedNow) {

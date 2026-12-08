@@ -1435,6 +1435,40 @@ html, body {
   border-top: 1px solid var(--border);
 }
 
+.settings-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.footer-sync-status {
+  color: var(--green);
+  font-weight: 650;
+  margin-right: 6px;
+}
+
+.nf-refresh-details {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.nf-refresh-details summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nf-refresh-details[open] summary {
+  margin-bottom: 10px;
+  color: var(--text);
+}
+
 /* Buttons */
 .btn {
   border: none;

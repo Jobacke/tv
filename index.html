@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=1.3.3" />
+  <link rel="stylesheet" href="./styles.css?v=1.3.4" />
 </head>
 <body>
   <header class="app-header">
@@ -23,7 +23,7 @@
         <div class="brand-text">
           <div class="brand-row">
             <h1>Personal-TV</h1>
-            <button type="button" class="version-badge" id="header-version" title="Tippen zum Prüfen &amp; Laden neuer Versionen">v1.3.3</button>
+            <button type="button" class="version-badge" id="header-version" title="Tippen zum Prüfen &amp; Laden neuer Versionen">v1.3.4</button>
           </div>
           <p class="brand-sub" id="data-freshness">Heute + 14 Tage • Free-TV, Fußball &amp; Netflix</p>
         </div>
@@ -35,11 +35,7 @@
           <input type="search" id="global-search" placeholder="Suche über alle 15 Tage (Film, Verein, Thema)..." autocomplete="off" />
           <button class="icon-clear hidden" id="clear-search" aria-label="Suche leeren">✕</button>
         </div>
-        <button class="sync-pill" id="open-sync-btn" title="Geräte-Sync (Mac ↔ iPhone) &amp; Backup" aria-label="Geräte-Sync">
-          <span class="sync-dot" id="sync-status-dot"></span>
-          <span id="sync-status-label">☁️ Sync</span>
-        </button>
-        <button class="icon-btn" id="open-channels-btn" title="Sender aktivieren, ausblenden &amp; Favoriten verwalten" aria-label="Sender verwalten">
+        <button class="icon-btn" id="open-channels-btn" title="Einstellungen: Sender &amp; Geräte-Sync" aria-label="Einstellungen">
           <span>⚙</span>
         </button>
         <button class="icon-btn" id="theme-toggle" title="Design wechseln (Dunkel / Hell)" aria-label="Design wechseln">
@@ -78,10 +74,11 @@
   <footer class="app-footer">
     <div class="footer-inner">
       <div>
-        <strong>Personal-TV</strong> <button type="button" class="version-badge small" id="footer-version" title="Tippen zum Prüfen &amp; Laden neuer Versionen">v1.3.3</button>
+        <strong>Personal-TV</strong> <button type="button" class="version-badge small" id="footer-version" title="Tippen zum Prüfen &amp; Laden neuer Versionen">v1.3.4</button>
         <span class="footer-sep">•</span>
         <span id="footer-meta">Daten werden geladen…</span>
         <span class="footer-sep">•</span>
+        <span id="footer-sync-status" class="footer-sync-status"></span>
         <button type="button" class="footer-check-btn" id="footer-update-check">Auf Update prüfen</button>
       </div>
       <div class="footer-sources">
@@ -122,82 +119,72 @@
     </div>
   </div>
 
-  <!-- Channel Manager Modal (Aktivieren / Ausblenden & Favoriten) -->
+  <!-- Settings Modal: Sender + Geräte-Sync (versteckt unter Einstellungen) -->
   <div class="modal-backdrop hidden" id="channels-modal" role="dialog" aria-modal="true" aria-labelledby="channels-modal-title">
     <div class="modal-sheet modal-sheet-wide">
       <button class="modal-close" id="channels-modal-close" aria-label="Schließen">✕</button>
-      <h2 id="channels-modal-title" class="modal-heading">⚙ Sender verwalten</h2>
-      <p class="modal-lead">Blende unerwünschte Sender komplett aus oder füge sie wieder hinzu. Mit <strong>★</strong> markierst du deine Lieblingssender für „Für dich“.</p>
-      <div class="channels-quick-bar">
-        <button class="pill-btn" id="channels-enable-all" type="button">Alle aktivieren</button>
-        <button class="pill-btn" id="channels-main-only" type="button">Nur Hauptsender + Fußball</button>
-        <button class="pill-btn" id="channels-disable-all" type="button">Alle abwählen</button>
+      <h2 id="channels-modal-title" class="modal-heading">⚙ Einstellungen</h2>
+
+      <div class="settings-tabs" role="tablist">
+        <button type="button" class="pill-btn active" data-settings-tab="channels">📺 Sender verwalten</button>
+        <button type="button" class="pill-btn" data-settings-tab="sync">☁️ Geräte-Sync &amp; Backup</button>
       </div>
-      <div class="channels-manager-list" id="channels-manager-list"></div>
-      <div class="modal-footer-actions">
-        <button class="btn btn-secondary" id="channels-reset-btn">Standard</button>
-        <button class="btn btn-primary" id="channels-done-btn">Übernehmen</button>
+
+      <!-- Tab 1: Sender -->
+      <div id="settings-pane-channels">
+        <p class="modal-lead">Blende unerwünschte Sender komplett aus oder füge sie wieder hinzu. Mit <strong>★</strong> markierst du deine Lieblingssender für „Für dich“.</p>
+        <div class="channels-quick-bar">
+          <button class="pill-btn" id="channels-enable-all" type="button">Alle aktivieren</button>
+          <button class="pill-btn" id="channels-main-only" type="button">Nur Hauptsender + Fußball</button>
+          <button class="pill-btn" id="channels-disable-all" type="button">Alle abwählen</button>
+        </div>
+        <div class="channels-manager-list" id="channels-manager-list"></div>
+        <div class="modal-footer-actions">
+          <button class="btn btn-secondary" id="channels-reset-btn">Standard</button>
+          <button class="btn btn-primary" id="channels-done-btn">Übernehmen</button>
+        </div>
       </div>
-    </div>
-  </div>
 
-  <!-- Cloud-Sync Modal (Mac ↔ iPhone) -->
-  <div class="modal-backdrop hidden" id="sync-modal" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
-    <div class="modal-sheet modal-sheet-wide">
-      <button class="modal-close" id="sync-modal-close" aria-label="Schließen">✕</button>
-      <h2 id="sync-modal-title" class="modal-heading">☁️ Geräte-Sync (Mac ↔ iPhone)</h2>
-      <p class="modal-lead">
-        Synchronisiert deine <strong>Netflix-Profile</strong> (Weitersehen, Gesehen, Bewertungen), <strong>Merkliste</strong>, <strong>Stichwort-Radar</strong> und <strong>Sender</strong> automatisch über dein eigenes Google Drive – 100 % privat.
-      </p>
+      <!-- Tab 2: Geräte-Sync & Backup -->
+      <div id="settings-pane-sync" class="hidden">
+        <div class="sync-status-box" id="sync-modal-status">Status wird geprüft…</div>
 
-      <div class="sync-status-box" id="sync-modal-status">Status wird geprüft…</div>
+        <div class="modal-actions" style="margin-bottom:14px;">
+          <button type="button" class="btn btn-primary" id="sync-now-btn">🔄 Jetzt abgleichen</button>
+          <button type="button" class="btn btn-secondary hidden" id="sync-copy-link-btn">📋 iPhone-Kopplungslink</button>
+          <button type="button" class="btn btn-secondary hidden" id="sync-share-link-btn">Teilen ↗</button>
+        </div>
 
-      <form id="sync-config-form" class="sync-form">
-        <label class="sync-field">
-          <span>Google Apps Script Web-App-URL</span>
-          <input type="url" id="sync-url-input" placeholder="https://script.google.com/macros/s/…/exec" />
-        </label>
-        <label class="sync-field">
-          <span>Persönlicher Sync-Schlüssel (mind. 6 Zeichen)</span>
-          <div style="display:flex;gap:8px;">
-            <input type="text" id="sync-key-input" placeholder="z. B. PTV-…" style="flex:1;" />
-            <button type="button" class="btn btn-secondary" id="sync-gen-key-btn">Zufällig</button>
+        <details class="sync-setup-details" id="sync-config-details">
+          <summary>🔧 Verbindung &amp; Kopplung bearbeiten (Google Apps Script)</summary>
+          <form id="sync-config-form" class="sync-form" style="margin-top:12px;">
+            <label class="sync-field">
+              <span>Google Apps Script Web-App-URL</span>
+              <input type="url" id="sync-url-input" placeholder="https://script.google.com/macros/s/…/exec" />
+            </label>
+            <label class="sync-field">
+              <span>Persönlicher Sync-Schlüssel (mind. 6 Zeichen)</span>
+              <div style="display:flex;gap:8px;">
+                <input type="text" id="sync-key-input" placeholder="z. B. PTV-…" style="flex:1;" />
+                <button type="button" class="btn btn-secondary" id="sync-gen-key-btn">Zufällig</button>
+              </div>
+            </label>
+            <div class="modal-actions">
+              <button type="submit" class="btn btn-primary">☁️ Speichern &amp; Synchronisieren</button>
+              <button type="button" class="btn btn-secondary" id="sync-copy-script-btn">📄 Apps-Script-Code</button>
+            </div>
+          </form>
+        </details>
+
+        <div class="sync-backup-row">
+          <span class="section-sub">Lokales Backup (AirDrop / iCloud):</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="mini-btn" id="sync-export-json">⬇ Backup (.json)</button>
+            <label class="mini-btn" style="cursor:pointer;">
+              ⬆ Backup laden
+              <input type="file" id="sync-import-json" accept=".json,application/json" style="display:none;" />
+            </label>
           </div>
-        </label>
-        <div class="modal-actions">
-          <button type="submit" class="btn btn-primary">☁️ Speichern &amp; Synchronisieren</button>
-          <button type="button" class="btn btn-secondary" id="sync-now-btn">🔄 Jetzt abgleichen</button>
-        </div>
-      </form>
-
-      <div class="sync-pairing-box hidden" id="sync-pairing-box">
-        <strong>📱 iPhone in 1 Klick koppeln:</strong>
-        <p class="modal-lead" style="margin:4px 0 10px;">Schick dir diesen Link per AirDrop/iMessage aufs iPhone und öffne ihn einmal – danach sind Mac &amp; iPhone dauerhaft synchron auf <code>tv.vjbackhaus.de</code>.</p>
-        <div class="modal-actions">
-          <button type="button" class="btn btn-primary" id="sync-copy-link-btn">📋 iPhone-Kopplungslink kopieren</button>
-          <button type="button" class="btn btn-secondary" id="sync-share-link-btn">Teilen ↗</button>
-        </div>
-      </div>
-
-      <details class="sync-setup-details">
-        <summary>📖 Einmalige Einrichtung (1 Min.): Eigenes Google Apps Script anlegen</summary>
-        <ol class="sync-steps">
-          <li>Öffne <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com ↗</a> → <strong>Neues Projekt</strong>.</li>
-          <li>Unten auf <strong>Script-Code kopieren</strong> klicken, im Editor einfügen &amp; speichern.</li>
-          <li>Oben rechts: <strong>Bereitstellen → Neue Bereitstellung → Web-App</strong> (Ausführen als: <em>Ich</em>, Zugriff: <em>Jeder</em>).</li>
-          <li>Die angezeigte <code>https://script.google.com/macros/s/…/exec</code>-URL oben einfügen &amp; speichern.</li>
-        </ol>
-        <button type="button" class="btn btn-secondary" id="sync-copy-script-btn">📄 Apps-Script-Code kopieren</button>
-      </details>
-
-      <div class="sync-backup-row">
-        <span class="section-sub">Sofort-Backup ohne Cloud (AirDrop / iCloud):</span>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="mini-btn" id="sync-export-json">⬇ Backup (.json)</button>
-          <label class="mini-btn" style="cursor:pointer;">
-            ⬆ Backup laden
-            <input type="file" id="sync-import-json" accept=".json,application/json" style="display:none;" />
-          </label>
         </div>
       </div>
     </div>
@@ -205,6 +192,6 @@
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=1.3.3"></script>
+  <script type="module" src="./app.js?v=1.3.4"></script>
 </body>
 </html>
