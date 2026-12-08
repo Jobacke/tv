@@ -1,6 +1,6 @@
 {
-  "version": "1.5.4",
+  "version": "1.5.5",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Netflix: Exakte Zähler auf Alle / Serien / Filme und dynamische Badge-Anzahlen (Serien + Filme = Gesamt)"
+  "notes": "Netflix 'Bereits gesehen' als kompakte chronologische Liste (Neueste zuerst) statt wuchtiger Kacheln"
 }

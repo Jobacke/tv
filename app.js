@@ -19,7 +19,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.5.4";
+const APP_VERSION = "1.5.5";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -1504,30 +1504,34 @@ function renderNetflixView() {
           <input type="search" id="nf-history-search" value="${esc(state.netflixHistoryQuery)}" placeholder="Im Verlauf filtern…" style="background:var(--bg-card);border:1px solid var(--border);border-radius:999px;padding:6px 13px;color:var(--text);font-size:0.84rem;" />
         </div>
         ${filteredSeen.length ? `
-          <div class="cards-grid">
-            ${filteredSeen.slice(0, 90).map((s) => `
-              <article class="nf-rec-card">
-                <div class="card-top">
-                  <span class="seen-badge">✓ Gesehen</span>
-                  <span class="time-label">${esc(s.lastWatched || "")}</span>
-                </div>
-                <h3 class="card-title">${esc(s.title)}</h3>
-                <div class="card-subtitle">
-                  ${esc([s.type, s.episodesWatched ? `${s.episodesWatched} Folge${s.episodesWatched > 1 ? "n" : ""}` : "", s.lastSeason].filter(Boolean).join(" • "))}
-                </div>
-                <div class="card-foot">
-                  <div class="card-mini-actions">
-                    <button class="mini-btn ${s.rating === 1 ? "saved" : ""}" data-nf-rate="${esc(s.id)}" data-nf-rate-val="1" title="Top – mehr davon empfehlen">👍 Top</button>
-                    <button class="mini-btn ${s.rating === -1 ? "saved" : ""}" data-nf-rate="${esc(s.id)}" data-nf-rate-val="-1" title="Weniger davon empfehlen">👎</button>
+          <div class="nf-seen-list">
+            ${filteredSeen.slice(0, 200).map((s) => {
+              const fmtDate = s.lastWatched && /^\d{4}-\d{2}-\d{2}$/.test(s.lastWatched)
+                ? `${s.lastWatched.slice(8, 10)}.${s.lastWatched.slice(5, 7)}.${s.lastWatched.slice(0, 4)}`
+                : (s.lastWatched || "—");
+              const metaStr = [
+                s.type,
+                s.episodesWatched ? `${s.episodesWatched} Folge${s.episodesWatched > 1 ? "n" : ""}` : "",
+                s.lastSeason
+              ].filter(Boolean).join(" • ");
+              return `
+                <div class="nf-seen-row">
+                  <span class="nf-seen-date">${esc(fmtDate)}</span>
+                  <div class="nf-seen-main">
+                    <span class="nf-seen-title">${esc(s.title)}</span>
+                    <span class="nf-seen-meta ${s.type === "Serie" ? "is-series" : ""}">${esc(metaStr)}</span>
                   </div>
                   <div class="card-mini-actions">
-                    <button class="mini-btn" data-nf-set-status="${esc(s.id)}" data-nf-next-status="watching" title="Zurück zu Weitersehen">▶ Weiter</button>
+                    <button class="mini-btn ${s.rating === 1 ? "saved" : ""}" data-nf-rate="${esc(s.id)}" data-nf-rate-val="1" title="Top – mehr davon empfehlen">👍</button>
+                    <button class="mini-btn ${s.rating === -1 ? "saved" : ""}" data-nf-rate="${esc(s.id)}" data-nf-rate-val="-1" title="Weniger davon empfehlen">👎</button>
+                    <button class="mini-btn" data-nf-set-status="${esc(s.id)}" data-nf-next-status="watching" title="Zurück zu Weitersehen">▶</button>
                     <button class="mini-btn" data-nf-delete="${esc(s.id)}" title="Entfernen">✕</button>
                   </div>
                 </div>
-              </article>
-            `).join("")}
+              `;
+            }).join("")}
           </div>
+          ${filteredSeen.length > 200 ? `<p class="section-sub" style="margin-top:10px;text-align:center;">Zeige die 200 neuesten von ${filteredSeen.length} Einträgen – nutze „Im Verlauf filtern…“ für ältere Titel.</p>` : ""}
         ` : `<div class="empty-state">Noch keine gesehenen Titel gespeichert. Importiere oben deine offizielle <strong>NetflixViewingHistory.csv</strong>!</div>`}
       </section>
     ` : ""}
