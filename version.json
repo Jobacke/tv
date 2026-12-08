@@ -1,6 +1,6 @@
 {
-  "version": "1.4.2",
+  "version": "1.4.3",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Startseite ist jetzt TV mit Fokus auf '● Jetzt' (alle aktivierten Sender) – Reiter 'Für dich' nach hinten verschoben"
+  "notes": "Eigene Sender-Reihenfolge pro Gerät (per Drag & Drop oder ↑/↓) – 100 % lokal gespeichert"
 }

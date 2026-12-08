@@ -18,13 +18,14 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.4.2";
+const APP_VERSION = "1.4.3";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
   radar: "tvk_radar_v1",
   favorites: "tvk_favorites_v1",
   enabledChannels: "tvk_enabled_channels_v1",
+  channelOrder: "tvk_channel_order_v1",
   viewMode: "tvk_viewmode_v1",
   netflixProfiles: "tvk_nf_profiles_v1",
   netflixActiveProfile: "tvk_nf_active_profile_v1",
@@ -67,7 +68,8 @@ const state = {
   watchlist: loadJson(STORAGE_KEYS.watchlist, []),
   radarTerms: loadJson(STORAGE_KEYS.radar, DEFAULT_RADAR),
   favoriteChannels: loadJson(STORAGE_KEYS.favorites, null),
-  enabledChannels: loadJson(STORAGE_KEYS.enabledChannels, null)
+  enabledChannels: loadJson(STORAGE_KEYS.enabledChannels, null),
+  channelOrder: loadJson(STORAGE_KEYS.channelOrder, null)
 };
 
 function loadJson(key, fallback) {
@@ -366,6 +368,30 @@ function getLiveStatus(startIso, stopIso) {
   return { isLive: false, pct: 0 };
 }
 
+function getOrderedChannels() {
+  if (!state.meta?.channels) return [];
+  const byId = new Map(state.meta.channels.map((c) => [c.id, c]));
+  const order = Array.isArray(state.channelOrder) && state.channelOrder.length
+    ? state.channelOrder
+    : state.meta.channels.map((c) => c.id);
+  const result = [];
+  const seen = new Set();
+  for (const id of order) {
+    if (byId.has(id) && !seen.has(id)) {
+      seen.add(id);
+      result.push(byId.get(id));
+    }
+  }
+  for (const ch of state.meta.channels) {
+    if (!seen.has(ch.id)) result.push(ch);
+  }
+  return result;
+}
+
+function getChannelOrderMap() {
+  return new Map(getOrderedChannels().map((c, idx) => [c.id, idx]));
+}
+
 function getEnabledChannelSet() {
   return new Set(state.enabledChannels || []);
 }
@@ -439,6 +465,16 @@ async function initData() {
     state.enabledChannels = [...allChannelIds];
   } else {
     state.enabledChannels = state.enabledChannels.filter((id) => allChannelIds.includes(id));
+  }
+
+  if (!Array.isArray(state.channelOrder) || !state.channelOrder.length) {
+    state.channelOrder = [...allChannelIds];
+  } else {
+    const valid = state.channelOrder.filter((id) => allChannelIds.includes(id));
+    for (const id of allChannelIds) {
+      if (!valid.includes(id)) valid.push(id);
+    }
+    state.channelOrder = valid;
   }
 
   if (!state.favoriteChannels) {
@@ -995,7 +1031,8 @@ function renderTvView() {
   const dayData = state.daysCache.get(state.selectedDate) || { programmes: [], tvCount: 0 };
   const enabled = getEnabledChannelSet();
   const favSet = new Set(state.favoriteChannels);
-  const activeChannelList = state.meta.channels.filter((c) => enabled.has(c.id));
+  const orderedChannels = getOrderedChannels();
+  const activeChannelList = orderedChannels.filter((c) => enabled.has(c.id));
 
   // Clean out any selected channels that were disabled
   state.tvChannels = state.tvChannels.filter((id) => enabled.has(id));
@@ -1009,13 +1046,13 @@ function renderTvView() {
   }
 
   // 2. Time filter
+  const chOrder = getChannelOrderMap();
   if (state.tvTimeMode === "now") {
     list = list.filter((p) => getLiveStatus(p.start, p.stop).isLive);
-    // In "Jetzt" mode, sort cleanly in channel order so every active channel is easy to scan
-    const chOrder = new Map(state.meta.channels.map((c, idx) => [c.id, idx]));
     list.sort((a, b) => (chOrder.get(a.channelId) ?? 999) - (chOrder.get(b.channelId) ?? 999));
   } else if (state.tvTimeMode === "primetime") {
     list = list.filter((p) => p.isPrimeTime);
+    list.sort((a, b) => (chOrder.get(a.channelId) ?? 999) - (chOrder.get(b.channelId) ?? 999));
   } else if (state.tvTimeMode === "from" && state.tvFromTime) {
     list = list.filter((p) => matchesFromTime(p, state.tvFromTime));
   }
@@ -1542,21 +1579,36 @@ function openDetailModal(item) {
   });
 }
 
+function moveChannelInOrder(fromIdx, toIdx) {
+  const ordered = getOrderedChannels().map((c) => c.id);
+  if (toIdx < 0 || toIdx >= ordered.length || fromIdx === toIdx) return;
+  const [moved] = ordered.splice(fromIdx, 1);
+  ordered.splice(toIdx, 0, moved);
+  state.channelOrder = ordered;
+  saveJson(STORAGE_KEYS.channelOrder, state.channelOrder);
+  renderChannelsManagerList();
+}
+
 function renderChannelsManagerList() {
   const listEl = document.getElementById("channels-manager-list");
   const enabledSet = getEnabledChannelSet();
   const favSet = new Set(state.favoriteChannels);
+  const ordered = getOrderedChannels();
+  let draggedIdx = null;
 
-  listEl.innerHTML = state.meta.channels.map((ch) => {
+  listEl.innerHTML = ordered.map((ch, idx) => {
     const isOn = enabledSet.has(ch.id);
     const isFav = favSet.has(ch.id);
     return `
-      <div class="channel-row ${isOn ? "" : "disabled"}">
+      <div class="channel-row ${isOn ? "" : "disabled"}" draggable="true" data-ch-idx="${idx}">
         <div class="channel-row-left" data-mgr-enable="${ch.id}">
+          <span class="drag-handle" title="Ziehen zum Sortieren">⋮⋮</span>
           <span class="channel-dot" style="background:${ch.color}"></span>
           <span class="channel-row-name">${esc(ch.name)}</span>
         </div>
         <div class="channel-row-actions">
+          <button type="button" class="ch-move-btn" data-mgr-up="${idx}" ${idx === 0 ? "disabled" : ""} title="Nach oben">↑</button>
+          <button type="button" class="ch-move-btn" data-mgr-down="${idx}" ${idx === ordered.length - 1 ? "disabled" : ""} title="Nach unten">↓</button>
           <button type="button" class="fav-star-btn ${isFav ? "active" : ""}" data-mgr-fav="${ch.id}" title="Als Lieblingssender markieren">
             ${isFav ? "★" : "☆"}
           </button>
@@ -1567,6 +1619,46 @@ function renderChannelsManagerList() {
       </div>
     `;
   }).join("");
+
+  listEl.querySelectorAll("[data-mgr-up]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.mgrUp);
+      moveChannelInOrder(idx, idx - 1);
+    });
+  });
+
+  listEl.querySelectorAll("[data-mgr-down]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.mgrDown);
+      moveChannelInOrder(idx, idx + 1);
+    });
+  });
+
+  listEl.querySelectorAll(".channel-row").forEach((row) => {
+    row.addEventListener("dragstart", () => {
+      draggedIdx = Number(row.dataset.chIdx);
+      row.classList.add("dragging");
+    });
+    row.addEventListener("dragend", () => {
+      row.classList.remove("dragging");
+      listEl.querySelectorAll(".drag-target").forEach((el) => el.classList.remove("drag-target"));
+    });
+    row.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      row.classList.add("drag-target");
+    });
+    row.addEventListener("dragleave", () => {
+      row.classList.remove("drag-target");
+    });
+    row.addEventListener("drop", (e) => {
+      e.preventDefault();
+      row.classList.remove("drag-target");
+      const targetIdx = Number(row.dataset.chIdx);
+      if (draggedIdx !== null && draggedIdx !== targetIdx) {
+        moveChannelInOrder(draggedIdx, targetIdx);
+      }
+    });
+  });
 
   listEl.querySelectorAll("[data-mgr-enable]").forEach((el) => {
     el.addEventListener("click", () => {
@@ -1587,7 +1679,6 @@ function renderChannelsManagerList() {
       if (set.has(id)) set.delete(id);
       else {
         set.add(id);
-        // Ensure favorited channel is also enabled
         if (!state.enabledChannels.includes(id)) {
           state.enabledChannels.push(id);
           saveJson(STORAGE_KEYS.enabledChannels, state.enabledChannels);
@@ -2150,8 +2241,10 @@ function initEvents() {
   document.getElementById("channels-reset-btn").addEventListener("click", () => {
     state.enabledChannels = state.meta.channels.map((c) => c.id);
     state.favoriteChannels = state.meta.channels.filter((c) => c.defaultFav).map((c) => c.id);
+    state.channelOrder = state.meta.channels.map((c) => c.id);
     saveJson(STORAGE_KEYS.enabledChannels, state.enabledChannels);
     saveJson(STORAGE_KEYS.favorites, state.favoriteChannels);
+    saveJson(STORAGE_KEYS.channelOrder, state.channelOrder);
     renderChannelsManagerList();
     showToast("Standard wiederhergestellt");
   });
