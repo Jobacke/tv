@@ -19,7 +19,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.5.7";
+const APP_VERSION = "1.5.8";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -348,6 +348,14 @@ function formatDayLabel(dateStr) {
   if (dateStr === getBerlinDateOffset(0)) return { top: "Heute", num };
   if (dateStr === getBerlinDateOffset(1)) return { top: "Morgen", num };
   return { top: wd, num };
+}
+
+function formatGermanDate(isoStr = "") {
+  if (!isoStr) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) {
+    return `${isoStr.slice(8, 10)}.${isoStr.slice(5, 7)}.${isoStr.slice(0, 4)}`;
+  }
+  return isoStr;
 }
 
 function formatFullDate(dateStr) {
@@ -1084,7 +1092,7 @@ function renderForYouView() {
                 <article class="nf-rec-card">
                   <div class="card-top">
                     <span class="watching-badge">▶ Weitersehen</span>
-                    <span class="time-label">${esc(w.lastWatched || "")}</span>
+                    <span class="time-label">${esc(formatGermanDate(w.lastWatched || ""))}</span>
                   </div>
                   <h3 class="card-title">${esc(w.title)}</h3>
                   <div class="card-subtitle">${esc([w.type, w.lastSeason, w.lastEpisode].filter(Boolean).join(" • "))}</div>
@@ -1340,7 +1348,9 @@ function renderNetflixView() {
   const seenFilmCount = seenList.filter((s) => s.type !== "Serie").length;
   const films = state.netflix.films || [];
   const series = state.netflix.series || [];
-  const weekText = state.netflix.week ? `Offizielle Netflix-Charts DE (Woche ${state.netflix.week})` : "Netflix Deutschland Top 10";
+  const weekText = state.netflix.week
+    ? `Offizielle Netflix-Charts DE (Stand ${formatGermanDate(state.netflix.week)})`
+    : "Netflix Deutschland Top 10";
 
   return `
     <section class="nf-profile-panel">
@@ -1465,7 +1475,7 @@ function renderNetflixView() {
               <article class="nf-rec-card">
                 <div class="card-top">
                   <span class="watching-badge">▶ Am Schauen</span>
-                  <span class="time-label">${w.lastWatched ? `Zuletzt ${esc(w.lastWatched)}` : esc(w.type)}</span>
+                  <span class="time-label">${w.lastWatched ? `Zuletzt ${esc(formatGermanDate(w.lastWatched))}` : esc(w.type)}</span>
                 </div>
                 <h3 class="card-title">${esc(w.title)}</h3>
                 <div class="card-subtitle">
@@ -1497,9 +1507,7 @@ function renderNetflixView() {
         ${filteredSeen.length ? `
           <div class="nf-seen-list">
             ${filteredSeen.slice(0, 200).map((s) => {
-              const fmtDate = s.lastWatched && /^\d{4}-\d{2}-\d{2}$/.test(s.lastWatched)
-                ? `${s.lastWatched.slice(8, 10)}.${s.lastWatched.slice(5, 7)}.${s.lastWatched.slice(0, 4)}`
-                : (s.lastWatched || "—");
+              const fmtDate = formatGermanDate(s.lastWatched) || "—";
               const metaStr = [
                 s.type,
                 s.episodesWatched ? `${s.episodesWatched} Folge${s.episodesWatched > 1 ? "n" : ""}` : "",
@@ -1581,7 +1589,7 @@ function renderWatchlistView() {
           <article class="prog-card" data-saved-open="${esc(it.id)}">
             <div class="card-top">
               <span class="channel-pill" style="background:${esc(it.channelColor || "#e50914")}">${esc(it.channelName || "Netflix")}</span>
-              <span class="time-label">${it.startTime ? `${esc(it.date || "")} • ${esc(it.startTime)}` : "On Demand"}</span>
+              <span class="time-label">${it.startTime ? `${esc(formatGermanDate(it.date || ""))} • ${esc(it.startTime)}` : "On Demand"}</span>
             </div>
             <h3 class="card-title">${esc(it.title)}</h3>
             ${it.subtitle ? `<div class="card-subtitle">${esc(it.subtitle)}</div>` : ""}

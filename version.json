@@ -1,6 +1,6 @@
 {
-  "version": "1.5.7",
+  "version": "1.5.8",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Netflix Top 10 DE: schlanke, moderne Chart-Zeilen (Filme & Serien nebeneinander am Desktop) statt wuchtiger Kacheln"
+  "notes": "Überall sauberes deutsches Datumsformat (TT.MM.JJJJ) statt ISO-Datum"
 }
