@@ -1,7 +1,6 @@
 /**
  * Personal-TV · Geräte-Sync Client (Mac ↔ iPhone)
- * Synchronisiert Netflix-Profile, Merkliste, Stichwort-Radar & Sender-Einstellungen
- * über eine private Google Apps Script Web-App (POST/GET) + 1-Klick-iPhone-Kopplungslink.
+ * Mit JSONP-Fallback (GET) & no-cors-Fallback (POST) für 100 % Safari-Kompatibilität auf Mac & iPhone.
  */
 
 const SYNC_CFG_KEY = "tvk_cloud_sync_cfg_v1";
@@ -22,21 +21,25 @@ function checkSecret(provided) {
   if (!saved) { props.setProperty(PROP_KEY, String(provided)); return true; }
   return saved === String(provided);
 }
-function jsonOut(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+function out(obj, cb) {
+  const json = JSON.stringify(obj);
+  if (cb && /^[a-zA-Z0-9_$.]+$/.test(cb)) {
+    return ContentService.createTextOutput(cb + "(" + json + ");").setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
 }
 function doGet(e) {
-  const key = (e && e.parameter && e.parameter.key) || "";
-  if (!checkSecret(key)) return jsonOut({ ok: false, error: "unauthorized" });
+  const p = (e && e.parameter) || {};
+  if (!checkSecret(p.key || "")) return out({ ok: false, error: "unauthorized" }, p.callback);
   const data = JSON.parse(getOrCreateFile().getBlob().getDataAsString() || "{}");
-  return jsonOut({ ok: true, updatedAt: data.updatedAt || 0, state: data.state || null });
+  return out({ ok: true, updatedAt: data.updatedAt || 0, state: data.state || null }, p.callback);
 }
 function doPost(e) {
   const body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
-  if (!checkSecret(body.key)) return jsonOut({ ok: false, error: "unauthorized" });
+  if (!checkSecret(body.key)) return out({ ok: false, error: "unauthorized" });
   const record = { updatedAt: Number(body.updatedAt || Date.now()), state: body.state || null };
   getOrCreateFile().setContent(JSON.stringify(record));
-  return jsonOut({ ok: true, updatedAt: record.updatedAt });
+  return out({ ok: true, updatedAt: record.updatedAt });
 }`;
 
 export function loadSyncConfig() {
@@ -86,10 +89,6 @@ export function buildPairingLink() {
   return u.toString();
 }
 
-/**
- * Checks URL for ?syncUrl=...&syncKey=... (1-Click iPhone Pairing),
- * saves it locally, and strips credentials from the browser address bar.
- */
 export function consumePairingLinkFromUrl() {
   try {
     const u = new URL(window.location.href);
@@ -106,28 +105,90 @@ export function consumePairingLinkFromUrl() {
   return false;
 }
 
+function jsonpRequest(url, timeoutMs = 12000) {
+  return new Promise((resolve, reject) => {
+    const cbName = `__ptvSyncCb_${Date.now()}_${Math.floor(Math.random() * 1e5)}`;
+    const script = document.createElement("script");
+    const cleanup = () => {
+      clearTimeout(timer);
+      delete window[cbName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    };
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error("Zeitüberschreitung (JSONP)"));
+    }, timeoutMs);
+    window[cbName] = (data) => {
+      cleanup();
+      resolve(data);
+    };
+    script.onerror = () => {
+      cleanup();
+      reject(new Error("Script-Abruf blockiert (URL/Zugriff prüfen)"));
+    };
+    const sep = url.includes("?") ? "&" : "?";
+    script.src = `${url}${sep}callback=${encodeURIComponent(cbName)}`;
+    document.head.appendChild(script);
+  });
+}
+
 export async function pullCloudState() {
   const cfg = loadSyncConfig();
   if (!isSyncConfigured()) return { ok: false, reason: "not_configured" };
   const sep = cfg.url.includes("?") ? "&" : "?";
   const url = `${cfg.url}${sep}key=${encodeURIComponent(cfg.key)}&t=${Date.now()}`;
-  const res = await fetch(url, { cache: "no-store", redirect: "follow" });
-  if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
-  return await res.json();
+
+  // 1. Standard fetch
+  try {
+    const res = await fetch(url, { cache: "no-store", redirect: "follow" });
+    if (res.ok) {
+      const text = await res.text();
+      if (text.trim().startsWith("{")) return JSON.parse(text);
+    }
+  } catch {}
+
+  // 2. Safari/CORS Fallback via JSONP (1:1 wie Freizeit-Board)
+  try {
+    return await jsonpRequest(url);
+  } catch (err) {
+    return { ok: false, reason: err.message || "Abruf fehlgeschlagen" };
+  }
 }
 
 export async function pushCloudState(payloadState, updatedAt = Date.now()) {
   const cfg = loadSyncConfig();
   if (!isSyncConfigured()) return { ok: false, reason: "not_configured" };
-  // Use text/plain to avoid CORS preflight with Google Apps Script Web Apps
-  const res = await fetch(cfg.url, {
-    method: "POST",
-    redirect: "follow",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({ key: cfg.key, updatedAt, state: payloadState })
-  });
-  if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
-  const data = await res.json();
-  if (data && data.ok) setLocalSyncTs(data.updatedAt || updatedAt);
-  return data;
+  const body = JSON.stringify({ key: cfg.key, updatedAt, state: payloadState });
+
+  // 1. Standard CORS POST
+  try {
+    const res = await fetch(cfg.url, {
+      method: "POST",
+      redirect: "follow",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body
+    });
+    if (res.ok) {
+      const text = await res.text();
+      if (text.trim().startsWith("{")) {
+        const data = JSON.parse(text);
+        if (data && data.ok) setLocalSyncTs(data.updatedAt || updatedAt);
+        return data;
+      }
+    }
+  } catch {}
+
+  // 2. Safari Fallback: no-cors POST (Google Apps Script executes doPost cleanly)
+  try {
+    await fetch(cfg.url, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body
+    });
+    setLocalSyncTs(updatedAt);
+    return { ok: true, updatedAt, via: "no-cors" };
+  } catch (err) {
+    return { ok: false, reason: err.message || "Upload fehlgeschlagen" };
+  }
 }

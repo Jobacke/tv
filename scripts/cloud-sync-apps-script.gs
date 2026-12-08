@@ -1,15 +1,6 @@
 /**
  * Personal-TV · Privater Cloud-Sync für Google Apps Script (Mac ↔ iPhone)
- * Speichert deine Netflix-Profile, Merkliste, Radar & Sender privat in deinem eigenen Google Drive
- * als Datei "personal-tv-cloud-sync.json".
- *
- * Einrichtung (einmalig, ~1 Minute):
- * 1. Öffne https://script.google.com → "Neues Projekt"
- * 2. Diesen gesamten Code einfügen & speichern
- * 3. Rechts oben: "Bereitstellen" → "Neue Bereitstellung" → Typ: "Web-App"
- *    - Ausführen als: "Ich"
- *    - Zugriff: "Jeder" (Zugriff ist durch deinen persönlichen Sync-Schlüssel geschützt)
- * 4. Die Web-App-URL kopieren und in Personal-TV unter "☁️ Sync" eintragen.
+ * Unterstützt JSON + JSONP-Fallback (für Safari auf Mac & iPhone) sowie große POST-Payloads.
  */
 
 const FILE_NAME = "personal-tv-cloud-sync.json";
@@ -26,41 +17,43 @@ function checkSecret(provided) {
   const props = PropertiesService.getScriptProperties();
   const saved = props.getProperty(PROP_KEY);
   if (!saved) {
-    // Beim allerersten Aufruf wird dein persönlicher Schlüssel fest hinterlegt
     props.setProperty(PROP_KEY, String(provided));
     return true;
   }
   return saved === String(provided);
 }
 
-function jsonOut(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+function out(obj, callback) {
+  const json = JSON.stringify(obj);
+  if (callback && /^[a-zA-Z0-9_$.]+$/.test(callback)) {
+    return ContentService.createTextOutput(callback + "(" + json + ");").setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
 }
 
 function doGet(e) {
-  const key = (e && e.parameter && e.parameter.key) || "";
-  if (!checkSecret(key)) return jsonOut({ ok: false, error: "unauthorized" });
-  const file = getOrCreateFile();
+  const p = (e && e.parameter) || {};
+  const cb = p.callback || "";
+  if (!checkSecret(p.key || "")) return out({ ok: false, error: "unauthorized" }, cb);
   try {
-    const data = JSON.parse(file.getBlob().getDataAsString() || "{}");
-    return jsonOut({ ok: true, updatedAt: data.updatedAt || 0, state: data.state || null });
+    const data = JSON.parse(getOrCreateFile().getBlob().getDataAsString() || "{}");
+    return out({ ok: true, updatedAt: data.updatedAt || 0, state: data.state || null }, cb);
   } catch (err) {
-    return jsonOut({ ok: false, error: String(err) });
+    return out({ ok: false, error: String(err) }, cb);
   }
 }
 
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
-    if (!checkSecret(body.key)) return jsonOut({ ok: false, error: "unauthorized" });
-    const file = getOrCreateFile();
+    if (!checkSecret(body.key)) return out({ ok: false, error: "unauthorized" });
     const record = {
       updatedAt: Number(body.updatedAt || Date.now()),
       state: body.state || null
     };
-    file.setContent(JSON.stringify(record));
-    return jsonOut({ ok: true, updatedAt: record.updatedAt });
+    getOrCreateFile().setContent(JSON.stringify(record));
+    return out({ ok: true, updatedAt: record.updatedAt });
   } catch (err) {
-    return jsonOut({ ok: false, error: String(err) });
+    return out({ ok: false, error: String(err) });
   }
 }

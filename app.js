@@ -15,9 +15,9 @@ import {
   consumePairingLinkFromUrl,
   pullCloudState,
   pushCloudState
-} from "./cloud-sync.js?v=1.3.0";
+} from "./cloud-sync.js?v=1.3.3";
 
-const APP_VERSION = "1.3.2";
+const APP_VERSION = "1.3.3";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -221,9 +221,9 @@ async function syncWithCloud(manual = false) {
       cloudSyncStatus = "synced";
       if (manual) showToast("☁️ Mac & iPhone sind bereits synchron!");
     }
-  } catch {
+  } catch (err) {
     cloudSyncStatus = "error";
-    if (manual) showToast("Cloud-Sync gerade nicht erreichbar.");
+    if (manual) showToast(`Cloud-Sync Fehler: ${err?.message || "URL/Bereitstellung prüfen"}`);
   } finally {
     cloudSyncBusy = false;
     updateSyncUi();
