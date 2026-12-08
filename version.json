@@ -1,6 +1,6 @@
 {
-  "version": "1.5.1",
+  "version": "1.5.2",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Senderauswahl & Verwaltung standardmäßig ausgeblendet (versteckt unter ⚙ Einstellungen + optional aufklappbarer Filter)"
+  "notes": "Ansicht 'Vergleich' komplett entfernt – nur noch Karten & Zeitliste"
 }

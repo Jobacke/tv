@@ -18,7 +18,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.5.1";
+const APP_VERSION = "1.5.2";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -56,7 +56,7 @@ const state = {
   tvGenres: [],      // [] = alle Rubriken, otherwise multi-select array
   tvChannels: [],    // [] = alle aktiven Sender, otherwise multi-select array
   tvChannelFilterOpen: false,
-  tvViewMode: localStorage.getItem(STORAGE_KEYS.viewMode) || "cards", // 'cards' | 'list' | 'compare'
+  tvViewMode: localStorage.getItem(STORAGE_KEYS.viewMode) === "list" ? "list" : "cards", // 'cards' | 'list'
   footballFilter: "all",
   netflixFilter: "all",
   netflixSubTab: "foryou", // 'foryou' | 'watching' | 'seen' | 'top10'
@@ -1103,53 +1103,6 @@ function matchesFromTime(prog, fromTimeStr) {
   return startMin >= fromMin || (startMin < fromMin && endMin > fromMin);
 }
 
-function renderCompareView(list, activeChannelList) {
-  // Determine which channels to show as side-by-side columns
-  const selectedChannels = state.tvChannels.length
-    ? activeChannelList.filter((c) => state.tvChannels.includes(c.id))
-    : activeChannelList.filter((c) => list.some((p) => p.channelId === c.id)).slice(0, 8);
-
-  if (!selectedChannels.length) {
-    return `<div class="empty-state">Wähle oben ein oder mehrere Sender aus, um ihr Programm direkt nebeneinander zu vergleichen.</div>`;
-  }
-
-  return `
-    <div class="compare-grid">
-      ${selectedChannels.map((ch) => {
-        const chProgs = list.filter((p) => p.channelId === ch.id).slice(0, 28);
-        const darkText = ch.color === "#facc15" || ch.color === "#eab308" ? "dark-text" : "";
-        return `
-          <div class="compare-col">
-            <div class="compare-col-head">
-              <span class="channel-pill ${darkText}" style="background:${esc(ch.color)}">${esc(ch.name)}</span>
-              <span class="section-sub">${chProgs.length} Send.</span>
-            </div>
-            <div class="compare-col-list">
-              ${chProgs.length ? chProgs.map((p) => {
-                const live = getLiveStatus(p.start, p.stop);
-                const saved = isSaved(p.id);
-                return `
-                  <div class="compare-item ${live.isLive ? "is-live" : ""}" data-open-id="${esc(p.id)}" data-open-date="${esc(state.selectedDate)}">
-                    <div class="compare-item-top">
-                      <span class="time-label">
-                        ${live.isLive ? `<span class="live-dot">LIVE</span>` : ""}
-                        ${esc(p.startTime)}–${esc(p.endTime)}
-                      </span>
-                      <button class="mini-btn ${saved ? "saved" : ""}" data-save-id="${esc(p.id)}" data-save-date="${esc(state.selectedDate)}">${saved ? "★" : "☆"}</button>
-                    </div>
-                    <div class="compare-item-title">${esc(p.title)}</div>
-                    <div class="compare-item-meta">${esc(p.genre)} • ${p.durationMin} Min.</div>
-                  </div>
-                `;
-              }).join("") : `<div class="compare-item"><span class="compare-item-meta">Keine Treffer für diesen Filter.</span></div>`}
-            </div>
-          </div>
-        `;
-      }).join("")}
-    </div>
-  `;
-}
-
 function renderTvView() {
   const dayData = state.daysCache.get(state.selectedDate) || { programmes: [], tvCount: 0 };
   const enabled = getEnabledChannelSet();
@@ -1206,7 +1159,6 @@ function renderTvView() {
       <div class="view-switch">
         <button class="${state.tvViewMode === "cards" ? "active" : ""}" data-viewmode="cards">Karten</button>
         <button class="${state.tvViewMode === "list" ? "active" : ""}" data-viewmode="list">Zeitliste</button>
-        <button class="${state.tvViewMode === "compare" ? "active" : ""}" data-viewmode="compare" title="Gewählte Sender direkt nebeneinander vergleichen">Vergleich</button>
       </div>
     </div>
 
@@ -1258,10 +1210,8 @@ function renderTvView() {
     ` : ""}
 
     ${activeChannelList.length === 0
-      ? `<div class="empty-state">Du hast aktuell alle Sender ausgeblendet. Klicke auf <strong>⚙ Sender verwalten</strong>, um Sender wieder hinzuzufügen.</div>`
-      : state.tvViewMode === "compare"
-        ? renderCompareView(list, activeChannelList)
-        : list.length === 0
+      ? `<div class="empty-state">Du hast aktuell alle Sender ausgeblendet. Öffne <strong>⚙ Einstellungen → Sender verwalten</strong>, um Sender wieder hinzuzufügen.</div>`
+      : list.length === 0
           ? `<div class="empty-state">Keine Sendungen für diese Filter-Kombination gefunden.</div>`
           : state.tvViewMode === "cards"
             ? `<div class="cards-grid">${list.slice(0, 120).map((p) => renderProgramCard({ ...p, date: state.selectedDate })).join("")}</div>`
