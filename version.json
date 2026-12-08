@@ -1,6 +1,6 @@
 {
-  "version": "1.5.8",
+  "version": "1.5.9",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Überall sauberes deutsches Datumsformat (TT.MM.JJJJ) statt ISO-Datum"
+  "notes": "Netflix Top 10 Filme & Top 10 Serien jeweils per 1-Klick umkehrbar (#1 → #10 ↔ #10 → #1)"
 }

@@ -19,7 +19,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.5.8";
+const APP_VERSION = "1.5.9";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -62,6 +62,8 @@ const state = {
   netflixFilter: "all",
   netflixSubTab: "foryou", // 'foryou' | 'watching' | 'seen' | 'top10'
   netflixTypeFilter: "all", // 'all' | 'Film' | 'Serie'
+  netflixTop10FilmsDesc: false,
+  netflixTop10SeriesDesc: false,
   netflixHistoryQuery: "",
   netflixProfiles: loadJson(STORAGE_KEYS.netflixProfiles, {
     Johannes: { name: "Johannes", history: [], importedAt: null }
@@ -1346,8 +1348,10 @@ function renderNetflixView() {
 
   const seenSeriesCount = seenList.filter((s) => s.type === "Serie").length;
   const seenFilmCount = seenList.filter((s) => s.type !== "Serie").length;
-  const films = state.netflix.films || [];
-  const series = state.netflix.series || [];
+  const films = (state.netflix.films || []).slice();
+  const series = (state.netflix.series || []).slice();
+  if (state.netflixTop10FilmsDesc) films.reverse();
+  if (state.netflixTop10SeriesDesc) series.reverse();
   const weekText = state.netflix.week
     ? `Offizielle Netflix-Charts DE (Stand ${formatGermanDate(state.netflix.week)})`
     : "Netflix Deutschland Top 10";
@@ -1550,7 +1554,12 @@ function renderNetflixView() {
       <div class="netflix-charts-cols">
         ${(state.netflixFilter === "all" || state.netflixFilter === "films") ? `
           <section class="section-block">
-            <h3 class="section-title" style="margin-bottom:10px;">🍿 Top 10 Filme</h3>
+            <div class="section-head" style="margin-bottom:10px;">
+              <h3 class="section-title">🍿 Top 10 Filme</h3>
+              <button type="button" class="mini-btn" id="toggle-nf-films-order" title="Reihenfolge umkehren">
+                ${state.netflixTop10FilmsDesc ? "↕ #10 → #1" : "↕ #1 → #10"}
+              </button>
+            </div>
             ${films.length
               ? `<div class="netflix-grid">${films.map(renderNetflixCard).join("")}</div>`
               : `<div class="empty-state">Noch keine Netflix-Film-Daten vorhanden.</div>`}
@@ -1559,7 +1568,12 @@ function renderNetflixView() {
 
         ${(state.netflixFilter === "all" || state.netflixFilter === "series") ? `
           <section class="section-block">
-            <h3 class="section-title" style="margin-bottom:10px;">📺 Top 10 Serien</h3>
+            <div class="section-head" style="margin-bottom:10px;">
+              <h3 class="section-title">📺 Top 10 Serien</h3>
+              <button type="button" class="mini-btn" id="toggle-nf-series-order" title="Reihenfolge umkehren">
+                ${state.netflixTop10SeriesDesc ? "↕ #10 → #1" : "↕ #1 → #10"}
+              </button>
+            </div>
             ${series.length
               ? `<div class="netflix-grid">${series.map(renderNetflixCard).join("")}</div>`
               : `<div class="empty-state">Noch keine Netflix-Serien-Daten vorhanden.</div>`}
@@ -2033,6 +2047,16 @@ function bindViewEvents() {
       state.netflixFilter = btn.dataset.nfFilter;
       renderActiveView();
     });
+  });
+
+  root.querySelector("#toggle-nf-films-order")?.addEventListener("click", () => {
+    state.netflixTop10FilmsDesc = !state.netflixTop10FilmsDesc;
+    renderActiveView();
+  });
+
+  root.querySelector("#toggle-nf-series-order")?.addEventListener("click", () => {
+    state.netflixTop10SeriesDesc = !state.netflixTop10SeriesDesc;
+    renderActiveView();
   });
 
   // Netflix Personal Hub Events
