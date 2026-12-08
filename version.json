@@ -1,6 +1,6 @@
 {
-  "version": "1.5.9",
+  "version": "1.5.10",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Netflix Top 10 Filme & Top 10 Serien jeweils per 1-Klick umkehrbar (#1 → #10 ↔ #10 → #1)"
+  "notes": "Leiste 'Deine Seh-DNA' im Netflix-Panel entfernt – Empfehlungen nutzen deinen Verlauf weiter im Hintergrund"
 }

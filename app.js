@@ -19,7 +19,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.5.9";
+const APP_VERSION = "1.5.10";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -1399,13 +1399,6 @@ function renderNetflixView() {
           </div>
         </div>
       </details>
-
-      <div class="nf-dna-bar">
-        <span>🧬 <strong>Deine Seh-DNA:</strong></span>
-        ${taste.topGenres.length
-          ? taste.topGenres.map((g) => `<span class="nf-dna-tag">${esc(g.genre)}</span>`).join("")
-          : `<span>Noch keine Verlaufsdaten – wir nutzen vorerst dein Stichwort-Radar &amp; die DE-Charts.</span>`}
-      </div>
     </section>
 
     <div class="toolbar">
