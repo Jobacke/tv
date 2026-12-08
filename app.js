@@ -18,7 +18,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.4.1";
+const APP_VERSION = "1.4.2";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -47,10 +47,10 @@ const state = {
   daysCache: new Map(),
   allDaysLoaded: false,
   selectedDate: "",
-  activeView: "foryou",
+  activeView: "tv",
   searchQuery: "",
   // TV filters: time + multi-select genres + multi-select channels
-  tvTimeMode: "all", // 'all' | 'now' | 'primetime' | 'from'
+  tvTimeMode: "now", // 'all' | 'now' | 'primetime' | 'from'
   tvFromTime: "",    // e.g. '18:00', '22:00'
   tvGenres: [],      // [] = alle Rubriken, otherwise multi-select array
   tvChannels: [],    // [] = alle aktiven Sender, otherwise multi-select array
@@ -600,6 +600,12 @@ function renderDateStrip() {
   wrap.querySelectorAll(".day-pill").forEach((btn) => {
     btn.addEventListener("click", async () => {
       state.selectedDate = btn.dataset.date;
+      const todayStr = getBerlinDateOffset(0);
+      if (state.selectedDate !== todayStr && state.tvTimeMode === "now") {
+        state.tvTimeMode = "primetime";
+      } else if (state.selectedDate === todayStr && state.tvTimeMode === "primetime") {
+        state.tvTimeMode = "now";
+      }
       await loadDay(state.selectedDate);
       renderDateStrip();
       renderActiveView();
@@ -1005,6 +1011,9 @@ function renderTvView() {
   // 2. Time filter
   if (state.tvTimeMode === "now") {
     list = list.filter((p) => getLiveStatus(p.start, p.stop).isLive);
+    // In "Jetzt" mode, sort cleanly in channel order so every active channel is easy to scan
+    const chOrder = new Map(state.meta.channels.map((c, idx) => [c.id, idx]));
+    list.sort((a, b) => (chOrder.get(a.channelId) ?? 999) - (chOrder.get(b.channelId) ?? 999));
   } else if (state.tvTimeMode === "primetime") {
     list = list.filter((p) => p.isPrimeTime);
   } else if (state.tvTimeMode === "from" && state.tvFromTime) {

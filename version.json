@@ -1,6 +1,6 @@
 {
-  "version": "1.4.1",
+  "version": "1.4.2",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "1-Klick-Button '📋 Kopplungslink einfügen & koppeln' direkt in der iPhone Home-Screen-App"
+  "notes": "Startseite ist jetzt TV mit Fokus auf '● Jetzt' (alle aktivierten Sender) – Reiter 'Für dich' nach hinten verschoben"
 }
