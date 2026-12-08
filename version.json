@@ -1,6 +1,6 @@
 {
-  "version": "1.3.5",
+  "version": "1.3.6",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Fix für unauthorized Sync-Fehler: fester SYNC_KEY im Apps Script (keine PropertiesService-Falle), Upload-Verifikation & Schlüssel-Anzeige"
+  "notes": "Individuell pro Gerät: Sender, Favoriten, Radar, Merkliste & aktives Profil bleiben lokal – nur Netflix-Profile/Verlauf werden gesynct"
 }

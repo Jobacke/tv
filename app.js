@@ -18,7 +18,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.3.5";
+const APP_VERSION = "1.3.6";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -77,11 +77,9 @@ function loadJson(key, fallback) {
   }
 }
 
+// Nur Netflix-Profile (Verlauf/Weitersehen/Gesehen) werden über die Cloud gesynct.
+// Sender, Favoriten, Radar, Merkliste & aktives Profil bleiben 100 % individuell pro Gerät!
 const SYNCED_KEYS = new Set([
-  STORAGE_KEYS.watchlist,
-  STORAGE_KEYS.radar,
-  STORAGE_KEYS.favorites,
-  STORAGE_KEYS.enabledChannels,
   STORAGE_KEYS.netflixProfiles
 ]);
 
@@ -101,6 +99,12 @@ function saveJson(key, val) {
 
 function getSyncPayload() {
   return {
+    netflixProfiles: state.netflixProfiles
+  };
+}
+
+function getFullDeviceBackupPayload() {
+  return {
     watchlist: state.watchlist,
     radarTerms: state.radarTerms,
     favoriteChannels: state.favoriteChannels,
@@ -110,33 +114,35 @@ function getSyncPayload() {
   };
 }
 
-function applySyncPayload(remote, ts) {
+function applySyncPayload(remote, ts, includeDeviceSettings = false) {
   if (!remote || typeof remote !== "object") return;
   suppressCloudPush = true;
   try {
-    if (Array.isArray(remote.watchlist)) {
-      state.watchlist = remote.watchlist;
-      localStorage.setItem(STORAGE_KEYS.watchlist, JSON.stringify(state.watchlist));
-    }
-    if (Array.isArray(remote.radarTerms)) {
-      state.radarTerms = remote.radarTerms;
-      localStorage.setItem(STORAGE_KEYS.radar, JSON.stringify(state.radarTerms));
-    }
-    if (Array.isArray(remote.favoriteChannels)) {
-      state.favoriteChannels = remote.favoriteChannels;
-      localStorage.setItem(STORAGE_KEYS.favorites, JSON.stringify(state.favoriteChannels));
-    }
-    if (Array.isArray(remote.enabledChannels)) {
-      state.enabledChannels = remote.enabledChannels;
-      localStorage.setItem(STORAGE_KEYS.enabledChannels, JSON.stringify(state.enabledChannels));
-    }
     if (remote.netflixProfiles && typeof remote.netflixProfiles === "object") {
       state.netflixProfiles = remote.netflixProfiles;
       localStorage.setItem(STORAGE_KEYS.netflixProfiles, JSON.stringify(state.netflixProfiles));
     }
-    if (remote.netflixActiveProfile && state.netflixProfiles[remote.netflixActiveProfile]) {
-      state.netflixActiveProfile = remote.netflixActiveProfile;
-      localStorage.setItem(STORAGE_KEYS.netflixActiveProfile, state.netflixActiveProfile);
+    if (includeDeviceSettings) {
+      if (Array.isArray(remote.watchlist)) {
+        state.watchlist = remote.watchlist;
+        localStorage.setItem(STORAGE_KEYS.watchlist, JSON.stringify(state.watchlist));
+      }
+      if (Array.isArray(remote.radarTerms)) {
+        state.radarTerms = remote.radarTerms;
+        localStorage.setItem(STORAGE_KEYS.radar, JSON.stringify(state.radarTerms));
+      }
+      if (Array.isArray(remote.favoriteChannels)) {
+        state.favoriteChannels = remote.favoriteChannels;
+        localStorage.setItem(STORAGE_KEYS.favorites, JSON.stringify(state.favoriteChannels));
+      }
+      if (Array.isArray(remote.enabledChannels)) {
+        state.enabledChannels = remote.enabledChannels;
+        localStorage.setItem(STORAGE_KEYS.enabledChannels, JSON.stringify(state.enabledChannels));
+      }
+      if (remote.netflixActiveProfile && state.netflixProfiles[remote.netflixActiveProfile]) {
+        state.netflixActiveProfile = remote.netflixActiveProfile;
+        localStorage.setItem(STORAGE_KEYS.netflixActiveProfile, state.netflixActiveProfile);
+      }
     }
     if (ts) setLocalSyncTs(ts);
   } finally {
@@ -2150,7 +2156,7 @@ function refreshSyncSettingsPane() {
   const tsText = ts ? new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(ts)) : "noch nie";
   if (statusBox) {
     statusBox.innerHTML = configured
-      ? `✅ <strong>Geräte-Sync aktiv</strong> • Schlüssel: <code>${esc(maskSyncKey(cfg.key))}</code> • Letzter Abgleich: ${tsText} Uhr`
+      ? `✅ <strong>Netflix-Sync aktiv</strong> • Schlüssel: <code>${esc(maskSyncKey(cfg.key))}</code> • Stand: ${tsText} Uhr<br><span style="color:var(--text-muted);font-size:0.78rem;">Synchronisiert Netflix-Profile &amp; Verlauf. Sender, Favoriten, Radar, Merkliste &amp; aktives Profil bleiben 100 % individuell pro Gerät.</span>`
       : `ℹ️ <strong>Noch nicht gekoppelt:</strong> Öffne unten „Verbindung & Kopplung bearbeiten“, um Google Apps Script einmalig einzutragen.`;
   }
   copyLinkBtn?.classList.toggle("hidden", !configured);
@@ -2238,7 +2244,7 @@ function initSyncModal() {
   });
 
   document.getElementById("sync-export-json")?.addEventListener("click", () => {
-    const blob = new Blob([JSON.stringify({ version: APP_VERSION, exportedAt: new Date().toISOString(), state: getSyncPayload() }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ version: APP_VERSION, exportedAt: new Date().toISOString(), state: getFullDeviceBackupPayload() }, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `personal-tv-backup-${getBerlinDateOffset(0)}.json`;
@@ -2253,7 +2259,7 @@ function initSyncModal() {
     try {
       const parsed = JSON.parse(await file.text());
       const payload = parsed.state || parsed;
-      applySyncPayload(payload, Date.now());
+      applySyncPayload(payload, Date.now(), true);
       scheduleCloudPush(Date.now());
       showToast("✓ Backup erfolgreich eingespielt!");
       document.getElementById("channels-modal")?.classList.add("hidden");
