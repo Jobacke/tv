@@ -1,13 +1,15 @@
 /**
  * Personal-TV · Geräte-Sync Client (Mac ↔ iPhone)
- * Mit JSONP-Fallback (GET) & no-cors-Fallback (POST) für 100 % Safari-Kompatibilität auf Mac & iPhone.
+ * Mit JSONP-Fallback (GET), verifiziertem no-cors-Fallback (POST) & festem SYNC_KEY-Generator.
  */
 
 const SYNC_CFG_KEY = "tvk_cloud_sync_cfg_v1";
 const SYNC_TS_KEY = "tvk_cloud_sync_ts_v1";
 
-export const APPS_SCRIPT_SNIPPET = `const FILE_NAME = "personal-tv-cloud-sync.json";
-const PROP_KEY = "PERSONAL_TV_SYNC_SECRET";
+export function buildAppsScriptSnippet(syncKey = "") {
+  const safeKey = (syncKey || "DEIN-SYNC-SCHLUESSEL").replace(/["\\]/g, "");
+  return `const FILE_NAME = "personal-tv-cloud-sync.json";
+const SYNC_KEY = "${safeKey}";
 
 function getOrCreateFile() {
   const files = DriveApp.getFilesByName(FILE_NAME);
@@ -15,11 +17,10 @@ function getOrCreateFile() {
   return DriveApp.createFile(FILE_NAME, JSON.stringify({ updatedAt: 0, state: null }), MimeType.PLAIN_TEXT);
 }
 function checkSecret(provided) {
-  if (!provided || String(provided).length < 6) return false;
-  const props = PropertiesService.getScriptProperties();
-  const saved = props.getProperty(PROP_KEY);
-  if (!saved) { props.setProperty(PROP_KEY, String(provided)); return true; }
-  return saved === String(provided);
+  const p = String(provided || "").trim();
+  if (p.length < 6) return false;
+  if (SYNC_KEY && SYNC_KEY !== "DEIN-SYNC-SCHLUESSEL") return p === SYNC_KEY;
+  return true;
 }
 function out(obj, cb) {
   const json = JSON.stringify(obj);
@@ -41,6 +42,7 @@ function doPost(e) {
   getOrCreateFile().setContent(JSON.stringify(record));
   return out({ ok: true, updatedAt: record.updatedAt });
 }`;
+}
 
 export function loadSyncConfig() {
   try {
@@ -69,6 +71,11 @@ export function setLocalSyncTs(ts) {
 export function isSyncConfigured() {
   const cfg = loadSyncConfig();
   return Boolean(cfg.url && cfg.url.startsWith("https://") && cfg.key && cfg.key.length >= 6);
+}
+
+export function maskSyncKey(key = "") {
+  if (!key || key.length < 6) return "—";
+  return `${key.slice(0, 4)}…${key.slice(-4)}`;
 }
 
 export function generateSyncSecret() {
@@ -138,7 +145,6 @@ export async function pullCloudState() {
   const sep = cfg.url.includes("?") ? "&" : "?";
   const url = `${cfg.url}${sep}key=${encodeURIComponent(cfg.key)}&t=${Date.now()}`;
 
-  // 1. Standard fetch
   try {
     const res = await fetch(url, { cache: "no-store", redirect: "follow" });
     if (res.ok) {
@@ -147,7 +153,6 @@ export async function pullCloudState() {
     }
   } catch {}
 
-  // 2. Safari/CORS Fallback via JSONP (1:1 wie Freizeit-Board)
   try {
     return await jsonpRequest(url);
   } catch (err) {
@@ -178,7 +183,7 @@ export async function pushCloudState(payloadState, updatedAt = Date.now()) {
     }
   } catch {}
 
-  // 2. Safari Fallback: no-cors POST (Google Apps Script executes doPost cleanly)
+  // 2. Safari Fallback: no-cors POST + JSONP-Verifikation
   try {
     await fetch(cfg.url, {
       method: "POST",
@@ -186,8 +191,13 @@ export async function pushCloudState(payloadState, updatedAt = Date.now()) {
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body
     });
-    setLocalSyncTs(updatedAt);
-    return { ok: true, updatedAt, via: "no-cors" };
+    await new Promise((r) => setTimeout(r, 700));
+    const verify = await pullCloudState();
+    if (verify && verify.ok) {
+      setLocalSyncTs(verify.updatedAt || updatedAt);
+      return { ok: true, updatedAt: verify.updatedAt || updatedAt, via: "no-cors-verified" };
+    }
+    return verify || { ok: false, reason: "Upload nicht bestätigt" };
   } catch (err) {
     return { ok: false, reason: err.message || "Upload fehlgeschlagen" };
   }

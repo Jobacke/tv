@@ -4,20 +4,21 @@ import {
   getDemoNetflixHistory
 } from "./netflix-engine.js?v=1.3.0";
 import {
-  APPS_SCRIPT_SNIPPET,
+  buildAppsScriptSnippet,
   loadSyncConfig,
   saveSyncConfig,
   getLocalSyncTs,
   setLocalSyncTs,
   isSyncConfigured,
+  maskSyncKey,
   generateSyncSecret,
   buildPairingLink,
   consumePairingLinkFromUrl,
   pullCloudState,
   pushCloudState
-} from "./cloud-sync.js?v=1.3.3";
+} from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.3.4";
+const APP_VERSION = "1.3.5";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -190,7 +191,14 @@ async function syncWithCloud(manual = false) {
     if (!res || !res.ok) {
       cloudSyncStatus = "error";
       updateSyncUi();
-      if (manual) showToast(`Cloud-Sync fehlgeschlagen (${res?.error || res?.reason || "Netzwerk"})`);
+      const errCode = res?.error || res?.reason || "Netzwerk";
+      if (manual) {
+        if (errCode === "unauthorized") {
+          showToast("🔑 Sync-Schlüssel stimmt nicht überein – bitte Kopplungslink vom Mac erneut öffnen.");
+        } else {
+          showToast(`Cloud-Sync fehlgeschlagen (${errCode})`);
+        }
+      }
       return;
     }
     const cloudTs = Number(res.updatedAt || 0);
@@ -2142,7 +2150,7 @@ function refreshSyncSettingsPane() {
   const tsText = ts ? new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(ts)) : "noch nie";
   if (statusBox) {
     statusBox.innerHTML = configured
-      ? `✅ <strong>Geräte-Sync aktiv</strong> • Letzter Abgleich: ${tsText} Uhr • Einmal am Mac aktualisiert → automatisch auf allen gekoppelten iPhones beim nächsten Öffnen.`
+      ? `✅ <strong>Geräte-Sync aktiv</strong> • Schlüssel: <code>${esc(maskSyncKey(cfg.key))}</code> • Letzter Abgleich: ${tsText} Uhr`
       : `ℹ️ <strong>Noch nicht gekoppelt:</strong> Öffne unten „Verbindung & Kopplung bearbeiten“, um Google Apps Script einmalig einzutragen.`;
   }
   copyLinkBtn?.classList.toggle("hidden", !configured);
@@ -2219,11 +2227,13 @@ function initSyncModal() {
   });
 
   document.getElementById("sync-copy-script-btn")?.addEventListener("click", async () => {
+    const keyVal = document.getElementById("sync-key-input")?.value.trim() || loadSyncConfig().key || "";
+    const code = buildAppsScriptSnippet(keyVal);
     try {
-      await navigator.clipboard.writeText(APPS_SCRIPT_SNIPPET);
-      showToast("📄 Apps-Script-Code kopiert!");
+      await navigator.clipboard.writeText(code);
+      showToast("📄 Apps-Script-Code (inkl. deinem Schlüssel) kopiert!");
     } catch {
-      window.prompt("Apps-Script-Code kopieren:", APPS_SCRIPT_SNIPPET);
+      window.prompt("Apps-Script-Code kopieren:", code);
     }
   });
 

@@ -1,10 +1,12 @@
 /**
  * Personal-TV · Privater Cloud-Sync für Google Apps Script (Mac ↔ iPhone)
+ * Stabiler, fester SYNC_KEY direkt hier im Script (keine PropertiesService-Falle mehr!).
  * Unterstützt JSON + JSONP-Fallback (für Safari auf Mac & iPhone) sowie große POST-Payloads.
  */
 
 const FILE_NAME = "personal-tv-cloud-sync.json";
-const PROP_KEY = "PERSONAL_TV_SYNC_SECRET";
+// Trage hier genau denselben Schlüssel ein wie in Personal-TV unter "⚙ Einstellungen → Geräte-Sync":
+const SYNC_KEY = "DEIN-SYNC-SCHLUESSEL";
 
 function getOrCreateFile() {
   const files = DriveApp.getFilesByName(FILE_NAME);
@@ -13,14 +15,12 @@ function getOrCreateFile() {
 }
 
 function checkSecret(provided) {
-  if (!provided || String(provided).length < 6) return false;
-  const props = PropertiesService.getScriptProperties();
-  const saved = props.getProperty(PROP_KEY);
-  if (!saved) {
-    props.setProperty(PROP_KEY, String(provided));
-    return true;
+  const p = String(provided || "").trim();
+  if (p.length < 6) return false;
+  if (SYNC_KEY && SYNC_KEY !== "DEIN-SYNC-SCHLUESSEL") {
+    return p === SYNC_KEY;
   }
-  return saved === String(provided);
+  return true;
 }
 
 function out(obj, callback) {
