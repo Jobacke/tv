@@ -1950,6 +1950,10 @@ html, body {
     gap: 10px;
   }
 
+  .nf-refresh-details {
+    display: none;
+  }
+
   .nf-import-actions {
     width: 100%;
   }

@@ -1,6 +1,6 @@
 {
-  "version": "1.3.8",
+  "version": "1.3.9",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "iPhone-15 Header komplett unter den iOS-Statusleisten-Blur gerückt (80px Safe-Area) + kontrastreicherer Geräte-Badge"
+  "notes": "CSV-Refresh-Block auf dem iPhone komplett ausgeblendet & am Mac immer kompakt zugeklappt"
 }

@@ -18,7 +18,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.3.8";
+const APP_VERSION = "1.3.9";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -1128,8 +1128,8 @@ function renderNetflixView() {
         </div>
       </div>
 
-      <details class="nf-refresh-details" ${history.length === 0 ? "open" : ""}>
-        <summary>⚡ 10-Sekunden-Refresh (Netflix-CSV für „${esc(prof.name)}“ aktualisieren)</summary>
+      <details class="nf-refresh-details">
+        <summary>⚡ 10-Sekunden-Refresh (CSV-Update am Mac für „${esc(prof.name)}“)</summary>
         <div class="nf-dropzone" id="nf-dropzone">
           <div class="nf-dropzone-text">
             <span class="nf-dropzone-title">CSV-Update am Mac für „${esc(prof.name)}“</span>
@@ -2228,6 +2228,7 @@ function initSyncModal() {
     e.preventDefault();
     const val = document.getElementById("device-name-input")?.value || "";
     setDeviceName(val);
+    document.getElementById("channels-modal")?.classList.add("hidden");
     showToast(`Gerätename gespeichert: ${getDeviceName()}`);
   });
 
