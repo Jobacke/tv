@@ -1,6 +1,6 @@
 {
-  "version": "1.5.3",
+  "version": "1.5.4",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Netflix: Einzelfolgen von Miniserien sauber zu Serien gebündelt, klare Anzeige 'X Serien · Y Filme' und logisches 'Top 10 DE' ohne (20)"
+  "notes": "Netflix: Exakte Zähler auf Alle / Serien / Filme und dynamische Badge-Anzahlen (Serien + Filme = Gesamt)"
 }

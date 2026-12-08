@@ -19,7 +19,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.5.3";
+const APP_VERSION = "1.5.4";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -1314,17 +1314,28 @@ function renderNetflixView() {
     state.radarTerms
   );
 
-  const filteredRecs = recommendations
-    .filter((r) => state.netflixTypeFilter === "all" || r.type === state.netflixTypeFilter)
-    .slice(0, 18);
+  const recsMatchingType = recommendations.filter((r) => state.netflixTypeFilter === "all" || r.type === state.netflixTypeFilter);
+  const filteredRecs = recsMatchingType.slice(0, 18);
 
   const q = state.netflixHistoryQuery.trim().toLowerCase();
-  const filteredSeen = seenList.filter(
-    (s) => (!q || s.title.toLowerCase().includes(q)) && (state.netflixTypeFilter === "all" || s.type === state.netflixTypeFilter)
-  );
-  const filteredWatching = watchingList.filter(
-    (w) => (!q || w.title.toLowerCase().includes(q)) && (state.netflixTypeFilter === "all" || w.type === state.netflixTypeFilter)
-  );
+  const watchingMatchingType = watchingList.filter((w) => state.netflixTypeFilter === "all" || w.type === state.netflixTypeFilter);
+  const seenMatchingType = seenList.filter((s) => state.netflixTypeFilter === "all" || s.type === state.netflixTypeFilter);
+
+  const filteredWatching = watchingMatchingType.filter((w) => !q || w.title.toLowerCase().includes(q));
+  const filteredSeen = seenMatchingType.filter((s) => !q || s.title.toLowerCase().includes(q));
+
+  // Exakte Zähler für die rechten Filter-Pills (Alle = Serien + Filme) bezogen auf den aktiven Unter-Reiter
+  const activeBaseList =
+    state.netflixSubTab === "foryou"
+      ? recommendations
+      : state.netflixSubTab === "watching"
+        ? watchingList
+        : seenList;
+  const tabAllCount = activeBaseList.length;
+  const tabSeriesCount = activeBaseList.filter((x) => x.type === "Serie").length;
+  const tabFilmsCount = activeBaseList.filter((x) => x.type !== "Serie").length;
+
+  const typeSuffix = state.netflixTypeFilter === "Serie" ? " Serien" : state.netflixTypeFilter === "Film" ? " Filme" : "";
 
   const seenSeriesCount = seenList.filter((s) => s.type === "Serie").length;
   const seenFilmCount = seenList.filter((s) => s.type !== "Serie").length;
@@ -1386,16 +1397,16 @@ function renderNetflixView() {
 
     <div class="toolbar">
       <div class="filter-pills">
-        <button class="pill-btn netflix ${state.netflixSubTab === "foryou" ? "active" : ""}" data-nf-subtab="foryou">✨ Vorschläge (${recommendations.length})</button>
-        <button class="pill-btn netflix ${state.netflixSubTab === "watching" ? "active" : ""}" data-nf-subtab="watching">▶ Weitersehen (${watchingList.length})</button>
-        <button class="pill-btn netflix ${state.netflixSubTab === "seen" ? "active" : ""}" data-nf-subtab="seen">✅ Gesehen (${seenList.length} Titel)</button>
+        <button class="pill-btn netflix ${state.netflixSubTab === "foryou" ? "active" : ""}" data-nf-subtab="foryou">✨ Vorschläge (${recsMatchingType.length}${typeSuffix})</button>
+        <button class="pill-btn netflix ${state.netflixSubTab === "watching" ? "active" : ""}" data-nf-subtab="watching">▶ Weitersehen (${watchingMatchingType.length}${typeSuffix})</button>
+        <button class="pill-btn netflix ${state.netflixSubTab === "seen" ? "active" : ""}" data-nf-subtab="seen">✅ Gesehen (${seenMatchingType.length}${typeSuffix})</button>
         <button class="pill-btn netflix ${state.netflixSubTab === "top10" ? "active" : ""}" data-nf-subtab="top10">🔥 Top 10 DE</button>
       </div>
       ${state.netflixSubTab !== "top10" ? `
         <div class="filter-pills">
-          <button class="pill-btn ${state.netflixTypeFilter === "all" ? "active" : ""}" data-nf-type="all">Alle</button>
-          <button class="pill-btn ${state.netflixTypeFilter === "Serie" ? "active" : ""}" data-nf-type="Serie">Serien</button>
-          <button class="pill-btn ${state.netflixTypeFilter === "Film" ? "active" : ""}" data-nf-type="Film">Filme</button>
+          <button class="pill-btn ${state.netflixTypeFilter === "all" ? "active" : ""}" data-nf-type="all">Alle (${tabAllCount})</button>
+          <button class="pill-btn ${state.netflixTypeFilter === "Serie" ? "active" : ""}" data-nf-type="Serie">Serien (${tabSeriesCount})</button>
+          <button class="pill-btn ${state.netflixTypeFilter === "Film" ? "active" : ""}" data-nf-type="Film">Filme (${tabFilmsCount})</button>
         </div>
       ` : ""}
     </div>
@@ -1487,8 +1498,8 @@ function renderNetflixView() {
       <section class="section-block">
         <div class="section-head">
           <div>
-            <h3 class="section-title">✅ Bereits gesehen (${seenList.length} Titel)</h3>
-            <span class="section-sub">${seenSeriesCount} Serien • ${seenFilmCount} Filme (einzelne Folgen automatisch zu Serien gebündelt)</span>
+            <h3 class="section-title">✅ Bereits gesehen (${filteredSeen.length}${typeSuffix})</h3>
+            <span class="section-sub">${seenSeriesCount} Serien + ${seenFilmCount} Filme = ${seenList.length} Titel gesamt</span>
           </div>
           <input type="search" id="nf-history-search" value="${esc(state.netflixHistoryQuery)}" placeholder="Im Verlauf filtern…" style="background:var(--bg-card);border:1px solid var(--border);border-radius:999px;padding:6px 13px;color:var(--text);font-size:0.84rem;" />
         </div>
