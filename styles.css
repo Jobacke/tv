@@ -151,6 +151,33 @@ html, body {
   transform: scale(0.95);
 }
 
+.device-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 650;
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  touch-action: manipulation;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: border-color 0.14s, color 0.14s;
+}
+
+.device-badge:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
 .update-banner {
   width: 100%;
   border: none;
@@ -1760,6 +1787,12 @@ html, body {
   font-size: 0.85rem;
   font-weight: 650;
   box-shadow: var(--shadow);
+}
+
+@media (display-mode: standalone) and (max-width: 760px) {
+  .app-header {
+    padding-top: max(env(safe-area-inset-top, 56px), 56px);
+  }
 }
 
 @media (max-width: 760px) {

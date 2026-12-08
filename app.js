@@ -18,7 +18,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.3.6";
+const APP_VERSION = "1.3.7";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -27,7 +27,8 @@ const STORAGE_KEYS = {
   enabledChannels: "tvk_enabled_channels_v1",
   viewMode: "tvk_viewmode_v1",
   netflixProfiles: "tvk_nf_profiles_v1",
-  netflixActiveProfile: "tvk_nf_active_profile_v1"
+  netflixActiveProfile: "tvk_nf_active_profile_v1",
+  deviceName: "tvk_device_name_v1"
 };
 
 const DEFAULT_RADAR = ["Tatort", "Bayern", "Champions League", "Doku", "Krimi", "Thriller"];
@@ -2139,7 +2140,43 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+function detectDefaultDeviceName() {
+  const ua = navigator.userAgent || "";
+  if (/iPhone/i.test(ua)) return "iPhone";
+  if (/iPad/i.test(ua)) return "iPad";
+  if (/Macintosh|Mac OS X/i.test(ua)) return "Mac";
+  if (/Android/i.test(ua)) return "Android";
+  return "Gerät";
+}
+
+function getDeviceName() {
+  const saved = (localStorage.getItem(STORAGE_KEYS.deviceName) || "").trim();
+  return saved || detectDefaultDeviceName();
+}
+
+function setDeviceName(name) {
+  const clean = (name || "").trim();
+  if (clean) localStorage.setItem(STORAGE_KEYS.deviceName, clean);
+  else localStorage.removeItem(STORAGE_KEYS.deviceName);
+  renderDeviceBadge();
+}
+
+function renderDeviceBadge() {
+  const badge = document.getElementById("header-device-badge");
+  const input = document.getElementById("device-name-input");
+  const name = getDeviceName();
+  const isMobile = /iPhone|iPad|Android/i.test(navigator.userAgent || "");
+  if (badge) {
+    badge.textContent = `${isMobile ? "📱" : "💻"} ${name}`;
+    badge.title = `Aktives Gerät: ${name} (Tippen zum Umbenennen)`;
+  }
+  if (input && document.activeElement !== input) {
+    input.value = localStorage.getItem(STORAGE_KEYS.deviceName) || "";
+  }
+}
+
 function refreshSyncSettingsPane() {
+  renderDeviceBadge();
   const cfg = loadSyncConfig();
   const urlInput = document.getElementById("sync-url-input");
   const keyInput = document.getElementById("sync-key-input");
@@ -2180,6 +2217,20 @@ function openSyncModal() {
 }
 
 function initSyncModal() {
+  renderDeviceBadge();
+
+  document.getElementById("header-device-badge")?.addEventListener("click", () => {
+    openSyncModal();
+    setTimeout(() => document.getElementById("device-name-input")?.focus(), 80);
+  });
+
+  document.getElementById("device-name-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = document.getElementById("device-name-input")?.value || "";
+    setDeviceName(val);
+    showToast(`Gerätename gespeichert: ${getDeviceName()}`);
+  });
+
   document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
     btn.addEventListener("click", () => switchSettingsTab(btn.dataset.settingsTab));
   });
