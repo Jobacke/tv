@@ -54,12 +54,12 @@ html, body {
   font-size: 15px;
   line-height: 1.45;
   min-height: 100dvh;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .hidden { display: none !important; }
 
-/* Header */
+/* Header (inkl. iPhone 15 Dynamic Island / Safe-Area Support) */
 .app-header {
   position: sticky;
   top: 0;
@@ -68,6 +68,9 @@ html, body {
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--border);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
 .header-inner {
@@ -1722,19 +1725,191 @@ html, body {
 
 @media (max-width: 760px) {
   .desktop-nav { display: none; }
-  .mobile-nav { display: grid; }
-  .header-inner { padding: 10px 14px 8px; }
-  .header-actions { width: 100%; max-width: none; }
-  .app-main { padding: 14px 14px 96px; }
-  .app-footer { padding-bottom: 84px; }
+  .mobile-nav {
+    display: grid;
+    padding: 7px 6px max(10px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .header-inner {
+    padding: 8px 12px 8px;
+    gap: 8px;
+  }
+
+  .brand {
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .brand-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .brand h1 {
+    font-size: 1.05rem;
+  }
+
+  .brand-sub {
+    font-size: 0.72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: calc(100vw - 80px);
+  }
+
+  .header-actions {
+    width: 100%;
+    max-width: none;
+    gap: 6px;
+  }
+
+  .search-box {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .search-box input {
+    font-size: 16px;
+    padding: 8px 30px 8px 32px;
+  }
+
+  .sync-pill {
+    height: 36px;
+    padding: 0 9px;
+    font-size: 0.75rem;
+    gap: 5px;
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .date-strip {
+    padding: 6px 12px;
+    gap: 6px;
+  }
+
+  .day-pill {
+    min-width: 58px;
+    padding: 5px 8px;
+    border-radius: 11px;
+  }
+
+  .day-pill .day-top { font-size: 0.66rem; }
+  .day-pill .day-num { font-size: 0.82rem; }
+
+  .app-main {
+    padding: 12px 12px calc(108px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .app-footer {
+    padding: 14px 12px calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .cards-grid,
+  .football-grid,
+  .netflix-grid,
+  .compare-grid,
+  .channels-manager-list {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+
+  .section-head {
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .section-title {
+    font-size: 1.04rem;
+  }
+
+  .radar-panel,
+  .nf-profile-panel {
+    padding: 14px;
+    border-radius: var(--radius-md);
+  }
+
+  .radar-form {
+    width: 100%;
+  }
+
+  .radar-form input,
+  .nf-manual-form input,
+  .sync-field input {
+    min-width: 0;
+    width: 100%;
+    font-size: 16px;
+  }
+
+  .filter-section {
+    padding: 10px 11px;
+    gap: 9px;
+  }
+
+  .filter-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .filter-row-label {
+    min-width: 0;
+  }
+
+  .filter-pills {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .pill-btn {
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
+
+  .time-select {
+    font-size: 15px;
+  }
+
+  .nf-dropzone {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .nf-import-actions {
+    width: 100%;
+  }
+
+  .nf-import-actions .btn {
+    flex: 1;
+    justify-content: center;
+    font-size: 0.8rem;
+    padding: 8px 10px;
+  }
+
   .compact-row {
-    grid-template-columns: 78px 76px 1fr;
+    grid-template-columns: 74px 68px 1fr;
+    gap: 8px;
+    padding: 10px 10px;
   }
   .compact-row .card-mini-actions { display: none; }
-  .modal-backdrop { align-items: flex-end; padding: 0; }
+
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: env(safe-area-inset-top, 12px) 0 0;
+  }
+
   .modal-sheet {
     border-radius: 22px 22px 0 0;
-    max-height: 85dvh;
-    padding-bottom: calc(22px + env(safe-area-inset-bottom));
+    max-height: calc(88dvh - env(safe-area-inset-top, 0px));
+    padding: 20px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .toast {
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 24px);
+    text-align: center;
   }
 }

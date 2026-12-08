@@ -17,7 +17,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.0";
 
-const APP_VERSION = "1.3.0";
+const APP_VERSION = "1.3.1";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
