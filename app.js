@@ -17,7 +17,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.0";
 
-const APP_VERSION = "1.3.1";
+const APP_VERSION = "1.3.2";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -2069,10 +2069,7 @@ function initVersionAndUpdateCheck() {
       }
       if ("serviceWorker" in navigator) {
         const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map((r) => {
-          if (r.waiting) r.waiting.postMessage("skipWaiting");
-          return r.update().catch(() => {});
-        }));
+        await Promise.all(regs.map((r) => r.unregister().catch(() => {})));
       }
     } catch {}
     const u = new URL(window.location.href);
@@ -2081,9 +2078,13 @@ function initVersionAndUpdateCheck() {
   }
 
   async function checkUpdate(manual = false) {
+    if (manual) showToast("🔄 Prüfe auf neue Version…");
     try {
       const res = await fetch(`./version.json?t=${Date.now()}`, { cache: "no-store" });
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (manual) applyUpdateAndReload();
+        return;
+      }
       const data = await res.json();
       if (data.version && data.version !== APP_VERSION) {
         const banner = document.getElementById("update-banner");
@@ -2097,14 +2098,17 @@ function initVersionAndUpdateCheck() {
         }
         if (manual) {
           showToast(`Neue Version v${data.version} gefunden – wird geladen…`);
-          setTimeout(applyUpdateAndReload, 450);
+          setTimeout(applyUpdateAndReload, 400);
         }
       } else if (manual) {
-        showToast(`Personal-TV v${APP_VERSION} ist aktuell – Daten werden frisch geladen…`);
-        setTimeout(applyUpdateAndReload, 450);
+        showToast(`Personal-TV v${APP_VERSION} ist aktuell – lade neu…`);
+        setTimeout(applyUpdateAndReload, 400);
       }
     } catch {
-      if (manual) showToast("Update-Prüfung gerade nicht möglich.");
+      if (manual) {
+        showToast("🔄 Erzwinge Neuladen…");
+        setTimeout(applyUpdateAndReload, 400);
+      }
     }
   }
 
