@@ -1,6 +1,6 @@
 {
-  "version": "1.3.7",
+  "version": "1.3.8",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "iPhone-15 Standalone-Header-Abstand unter der Dynamic Island + sichtbarer, individuell benennbarer Gerätename im Header"
+  "notes": "iPhone-15 Header komplett unter den iOS-Statusleisten-Blur gerückt (80px Safe-Area) + kontrastreicherer Geräte-Badge"
 }

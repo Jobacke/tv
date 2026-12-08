@@ -156,17 +156,17 @@ html, body {
   align-items: center;
   gap: 4px;
   min-height: 26px;
-  padding: 2px 9px;
+  padding: 2px 10px;
   border-radius: 999px;
   font-family: inherit;
-  font-size: 0.72rem;
-  font-weight: 650;
-  background: var(--bg-card);
-  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text);
   border: 1px solid var(--border-strong);
   cursor: pointer;
   touch-action: manipulation;
-  max-width: 150px;
+  max-width: 155px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1791,7 +1791,7 @@ html, body {
 
 @media (display-mode: standalone) and (max-width: 760px) {
   .app-header {
-    padding-top: max(env(safe-area-inset-top, 56px), 56px);
+    padding-top: max(calc(env(safe-area-inset-top, 59px) + 22px), 80px);
   }
 }
 
