@@ -1,6 +1,6 @@
 {
-  "version": "1.5.2",
+  "version": "1.5.3",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Ansicht 'Vergleich' komplett entfernt – nur noch Karten & Zeitliste"
+  "notes": "Netflix: Einzelfolgen von Miniserien sauber zu Serien gebündelt, klare Anzeige 'X Serien · Y Filme' und logisches 'Top 10 DE' ohne (20)"
 }

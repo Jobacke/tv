@@ -126,14 +126,42 @@ function parseFlexibleDate(str) {
   return str;
 }
 
+// Movie franchises where "Prefix: Subtitle" are distinct films, NOT episodes of a series
+const FILM_FRANCHISE_PREFIXES = new Set([
+  "der herr der ringe", "the lord of the rings", "der hobbit", "the hobbit",
+  "harry potter", "star wars", "indiana jones", "mission", "fluch der karibik",
+  "pirates of the caribbean", "die tribute von panem", "the hunger games",
+  "jurassic park", "jurassic world", "spider-man", "batman", "avengers",
+  "captain america", "iron man", "thor", "guardians of the galaxy", "john wick",
+  "matrix", "fast & furious", "the fast and the furious", "bad boys",
+  "beverly hills cop", "stirb langsam", "die hard", "james bond", "007",
+  "ice age", "shrek", "madagascar", "ich - einfach unverbesserlich",
+  "phantastische tierwesen", "fantastic beasts", "glass onion", "knives out",
+  "enola holmes", "tyler rake", "extraction", "rebel moon", "dune",
+  "the equalizer", "taken", "transformers", "x-men", "deadpool", "venom",
+  "kung fu panda", "drachenzähmen leicht gemacht", "toy story", "cars"
+]);
+
 /**
- * Group raw Netflix rows into deduplicated Series & Movies with smart status detection
+ * Group raw Netflix rows into deduplicated Series & Movies with smart 2-pass detection
  */
 function groupViewingEntries(entries) {
+  // Pass 1: count occurrences of single-colon prefixes ("Show Name: Episode Title")
+  const prefixCounts = new Map();
+  for (const row of entries) {
+    const idx = row.rawTitle.indexOf(":");
+    if (idx > 1) {
+      const prefix = row.rawTitle.slice(0, idx).trim().toLowerCase();
+      if (!FILM_FRANCHISE_PREFIXES.has(prefix)) {
+        prefixCounts.set(prefix, (prefixCounts.get(prefix) || 0) + 1);
+      }
+    }
+  }
+
   const map = new Map();
 
   for (const row of entries) {
-    const parsed = splitNetflixTitle(row.rawTitle);
+    const parsed = splitNetflixTitle(row.rawTitle, prefixCounts);
     const key = parsed.baseTitle.toLowerCase();
 
     if (!map.has(key)) {
@@ -146,8 +174,8 @@ function groupViewingEntries(entries) {
         lastSeason: parsed.seasonLabel || "",
         lastWatched: row.isoDate || "",
         firstWatched: row.isoDate || "",
-        status: "completed", // recalculated below
-        rating: 0 // 1 = like, -1 = dislike, 0 = neutral
+        status: "completed",
+        rating: 0
       });
     } else {
       const item = map.get(key);
@@ -169,9 +197,6 @@ function groupViewingEntries(entries) {
   const now = Date.now();
   const list = [...map.values()];
 
-  // Heuristic for "Weitersehen (noch nicht zu Ende gesehen)":
-  // Series watched within the last 35 days with 1..7 episodes (or most recently watched series)
-  // Users can flip any title between "Weitersehen" and "Gesehen" with 1 click!
   for (const item of list) {
     if (item.type === "Serie" && item.lastWatched) {
       const ageDays = (now - new Date(item.lastWatched).getTime()) / 86400000;
@@ -184,7 +209,70 @@ function groupViewingEntries(entries) {
   return list.sort((a, b) => (b.lastWatched || "").localeCompare(a.lastWatched || ""));
 }
 
-function splitNetflixTitle(raw) {
+/**
+ * Regroups already-imported legacy history items where single-colon episodes
+ * (e.g. "The Hunting Wives: Folge 1", "The Hunting Wives: Folge 2") were stored as separate Films.
+ */
+export function normalizeNetflixHistory(history = []) {
+  if (!Array.isArray(history) || history.length === 0) return { list: history, changed: false };
+
+  const prefixCounts = new Map();
+  for (const item of history) {
+    if (item.type === "Film" && item.title.includes(":")) {
+      const prefix = item.title.slice(0, item.title.indexOf(":")).trim().toLowerCase();
+      if (prefix.length > 1 && !FILM_FRANCHISE_PREFIXES.has(prefix)) {
+        prefixCounts.set(prefix, (prefixCounts.get(prefix) || 0) + 1);
+      }
+    }
+  }
+
+  const multiPrefixes = new Set([...prefixCounts.entries()].filter(([, cnt]) => cnt >= 2).map(([p]) => p));
+  if (multiPrefixes.size === 0) return { list: history, changed: false };
+
+  const map = new Map();
+  for (const item of history) {
+    let baseTitle = item.title;
+    let isGroupedEp = false;
+    let epLabel = item.lastEpisode || "";
+
+    if (item.type === "Film" && item.title.includes(":")) {
+      const idx = item.title.indexOf(":");
+      const prefix = item.title.slice(0, idx).trim();
+      if (multiPrefixes.has(prefix.toLowerCase())) {
+        baseTitle = prefix;
+        epLabel = item.title.slice(idx + 1).trim();
+        isGroupedEp = true;
+      }
+    }
+
+    const key = baseTitle.toLowerCase();
+    if (!map.has(key)) {
+      map.set(key, {
+        ...item,
+        id: isGroupedEp ? `nf_hist_${slugify(baseTitle)}` : item.id,
+        title: baseTitle,
+        type: isGroupedEp ? "Serie" : item.type,
+        episodesWatched: isGroupedEp ? Math.max(1, item.episodesWatched || 1) : (item.episodesWatched || 0),
+        lastEpisode: epLabel
+      });
+    } else {
+      const existing = map.get(key);
+      existing.type = "Serie";
+      existing.episodesWatched = (existing.episodesWatched || 1) + (isGroupedEp ? 1 : (item.episodesWatched || 1));
+      if (item.lastWatched && (!existing.lastWatched || item.lastWatched > existing.lastWatched)) {
+        existing.lastWatched = item.lastWatched;
+        if (epLabel) existing.lastEpisode = epLabel;
+      }
+      if (item.rating && !existing.rating) existing.rating = item.rating;
+      if (item.status === "watching") existing.status = "watching";
+    }
+  }
+
+  const merged = [...map.values()].sort((a, b) => (b.lastWatched || "").localeCompare(a.lastWatched || ""));
+  return { list: merged, changed: merged.length !== history.length };
+}
+
+function splitNetflixTitle(raw, prefixCounts = null) {
   // Netflix series format: "Show Name: Staffel 2: Episode Name" or "Show Name: Season 1: Ep" or "Show Name: Miniserie: Ep"
   const seasonRx = /^(.+?):\s*((?:Staffel|Season|Teil|Part|Buch|Book|Volume|Miniserie|Limited Series)\s*[^:]*):?\s*(.*)$/i;
   const m = seasonRx.exec(raw);
@@ -205,6 +293,18 @@ function splitNetflixTitle(raw) {
       seasonLabel: parts[1],
       episodeLabel: parts.slice(2).join(": ")
     };
+  }
+  // Single colon where the same prefix appears 2+ times in history (e.g. "The Hunting Wives: Folge X")
+  if (parts.length === 2 && prefixCounts) {
+    const prefLow = parts[0].toLowerCase();
+    if ((prefixCounts.get(prefLow) || 0) >= 2 && !FILM_FRANCHISE_PREFIXES.has(prefLow)) {
+      return {
+        baseTitle: parts[0],
+        isSeries: true,
+        seasonLabel: "",
+        episodeLabel: parts[1]
+      };
+    }
   }
   return { baseTitle: raw.trim(), isSeries: false, seasonLabel: "", episodeLabel: "" };
 }

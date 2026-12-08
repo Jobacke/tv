@@ -1,8 +1,9 @@
 import {
   parseNetflixCsv,
+  normalizeNetflixHistory,
   generateRecommendations,
   getDemoNetflixHistory
-} from "./netflix-engine.js?v=1.3.0";
+} from "./netflix-engine.js?v=1.5.3";
 import {
   buildAppsScriptSnippet,
   loadSyncConfig,
@@ -18,7 +19,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.5.2";
+const APP_VERSION = "1.5.3";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -124,6 +125,12 @@ function applySyncPayload(remote, ts, includeDeviceSettings = false) {
   suppressCloudPush = true;
   try {
     if (remote.netflixProfiles && typeof remote.netflixProfiles === "object") {
+      for (const prof of Object.values(remote.netflixProfiles)) {
+        if (prof && Array.isArray(prof.history)) {
+          const res = normalizeNetflixHistory(prof.history);
+          if (res.changed) prof.history = res.list;
+        }
+      }
       state.netflixProfiles = remote.netflixProfiles;
       localStorage.setItem(STORAGE_KEYS.netflixProfiles, JSON.stringify(state.netflixProfiles));
     }
@@ -506,9 +513,20 @@ async function initData() {
     `Aktualisiert: ${fmtUpd} Uhr • ${state.meta.stats.tvDaysWithData} Tage Free-TV EPG • ${state.football.length} Spiele`;
 
   document.getElementById("nav-football-count").textContent = state.football.length;
-  document.getElementById("nav-netflix-count").textContent =
-    (state.netflix.films?.length || 0) + (state.netflix.series?.length || 0);
   updateWatchlistCounters();
+
+  // Einmalige automatische Bereinigung älterer ungruppierter Serien-Folgen in allen lokalen Profilen
+  let migratedAny = false;
+  for (const prof of Object.values(state.netflixProfiles || {})) {
+    const res = normalizeNetflixHistory(prof.history || []);
+    if (res.changed) {
+      prof.history = res.list;
+      migratedAny = true;
+    }
+  }
+  if (migratedAny) {
+    localStorage.setItem(STORAGE_KEYS.netflixProfiles, JSON.stringify(state.netflixProfiles));
+  }
 
   document.getElementById("loading-state").classList.add("hidden");
   renderDateStrip();
@@ -1308,6 +1326,8 @@ function renderNetflixView() {
     (w) => (!q || w.title.toLowerCase().includes(q)) && (state.netflixTypeFilter === "all" || w.type === state.netflixTypeFilter)
   );
 
+  const seenSeriesCount = seenList.filter((s) => s.type === "Serie").length;
+  const seenFilmCount = seenList.filter((s) => s.type !== "Serie").length;
   const films = state.netflix.films || [];
   const series = state.netflix.series || [];
   const weekText = state.netflix.week ? `Offizielle Netflix-Charts DE (Woche ${state.netflix.week})` : "Netflix Deutschland Top 10";
@@ -1368,8 +1388,8 @@ function renderNetflixView() {
       <div class="filter-pills">
         <button class="pill-btn netflix ${state.netflixSubTab === "foryou" ? "active" : ""}" data-nf-subtab="foryou">✨ Vorschläge (${recommendations.length})</button>
         <button class="pill-btn netflix ${state.netflixSubTab === "watching" ? "active" : ""}" data-nf-subtab="watching">▶ Weitersehen (${watchingList.length})</button>
-        <button class="pill-btn netflix ${state.netflixSubTab === "seen" ? "active" : ""}" data-nf-subtab="seen">✅ Gesehen (${seenList.length})</button>
-        <button class="pill-btn netflix ${state.netflixSubTab === "top10" ? "active" : ""}" data-nf-subtab="top10">🔥 Top 10 DE (${films.length + series.length})</button>
+        <button class="pill-btn netflix ${state.netflixSubTab === "seen" ? "active" : ""}" data-nf-subtab="seen">✅ Gesehen (${seenList.length} Titel)</button>
+        <button class="pill-btn netflix ${state.netflixSubTab === "top10" ? "active" : ""}" data-nf-subtab="top10">🔥 Top 10 DE</button>
       </div>
       ${state.netflixSubTab !== "top10" ? `
         <div class="filter-pills">
@@ -1466,7 +1486,10 @@ function renderNetflixView() {
     ${state.netflixSubTab === "seen" ? `
       <section class="section-block">
         <div class="section-head">
-          <h3 class="section-title">✅ Bereits gesehen (${filteredSeen.length})</h3>
+          <div>
+            <h3 class="section-title">✅ Bereits gesehen (${seenList.length} Titel)</h3>
+            <span class="section-sub">${seenSeriesCount} Serien • ${seenFilmCount} Filme (einzelne Folgen automatisch zu Serien gebündelt)</span>
+          </div>
           <input type="search" id="nf-history-search" value="${esc(state.netflixHistoryQuery)}" placeholder="Im Verlauf filtern…" style="background:var(--bg-card);border:1px solid var(--border);border-radius:999px;padding:6px 13px;color:var(--text);font-size:0.84rem;" />
         </div>
         ${filteredSeen.length ? `
@@ -1504,9 +1527,9 @@ function renderNetflixView() {
       </div>
       <div class="toolbar">
         <div class="filter-pills">
-          <button class="pill-btn netflix ${state.netflixFilter === "all" ? "active" : ""}" data-nf-filter="all">Alle Top 10 (${films.length + series.length})</button>
-          <button class="pill-btn netflix ${state.netflixFilter === "films" ? "active" : ""}" data-nf-filter="films">Top 10 Filme (${films.length})</button>
-          <button class="pill-btn netflix ${state.netflixFilter === "series" ? "active" : ""}" data-nf-filter="series">Top 10 Serien (${series.length})</button>
+          <button class="pill-btn netflix ${state.netflixFilter === "all" ? "active" : ""}" data-nf-filter="all">Filme &amp; Serien</button>
+          <button class="pill-btn netflix ${state.netflixFilter === "films" ? "active" : ""}" data-nf-filter="films">Top 10 Filme</button>
+          <button class="pill-btn netflix ${state.netflixFilter === "series" ? "active" : ""}" data-nf-filter="series">Top 10 Serien</button>
         </div>
       </div>
 
