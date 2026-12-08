@@ -1,6 +1,6 @@
 {
-  "version": "1.4.5",
+  "version": "1.4.6",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Sender-Reihenfolge direkt per Klicken, Halten & Ziehen (⋮⋮) auf iPhone Touch & Mac inkl. Auto-Scroll"
+  "notes": "Tab-Reihenfolge geändert: TV → Netflix → Gemerkt → Fußball → Für dich"
 }
