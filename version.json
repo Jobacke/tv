@@ -1,6 +1,6 @@
 {
-  "version": "1.4.7",
+  "version": "1.4.8",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "iPhone Touch Drag & Drop für Sender-Anfasser (⋮⋮) mit non-passive touchmove & Window-Listenern gefixt"
+  "notes": "Vergangene Tage (gestern) werden im Kalender-Strip, Radar und in der Suche automatisch ausgeblendet"
 }

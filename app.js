@@ -18,7 +18,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.4.7";
+const APP_VERSION = "1.4.8";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -440,9 +440,16 @@ async function loadDay(dateStr) {
   }
 }
 
+function getVisibleDates() {
+  const todayStr = getBerlinDateOffset(0);
+  const all = state.meta?.dates || [];
+  const upcoming = all.filter((d) => d.date >= todayStr);
+  return upcoming.length ? upcoming : all;
+}
+
 async function preloadAllDays() {
   if (state.allDaysLoaded || !state.meta) return;
-  await Promise.all(state.meta.dates.map((d) => loadDay(d.date)));
+  await Promise.all(getVisibleDates().map((d) => loadDay(d.date)));
   state.allDaysLoaded = true;
   renderDateStrip();
   if (state.activeView === "foryou" || state.searchQuery) renderActiveView();
@@ -481,9 +488,10 @@ async function initData() {
     state.favoriteChannels = state.meta.channels.filter((c) => c.defaultFav).map((c) => c.id);
   }
 
+  const visibleDates = getVisibleDates();
   const todayBerlin = getBerlinDateOffset(0);
-  const hasToday = state.meta.dates.some((d) => d.date === todayBerlin);
-  state.selectedDate = hasToday ? todayBerlin : (state.meta.dates[0]?.date || "");
+  const hasToday = visibleDates.some((d) => d.date === todayBerlin);
+  state.selectedDate = hasToday ? todayBerlin : (visibleDates[0]?.date || "");
   await loadDay(state.selectedDate);
 
   // Update counters & freshness
@@ -589,7 +597,7 @@ function getAllRadarHits() {
   const hits = [];
   const seen = new Set();
   const enabled = getEnabledChannelSet();
-  for (const d of state.meta?.dates || []) {
+  for (const d of getVisibleDates()) {
     const dayData = state.daysCache.get(d.date);
     if (!dayData) continue;
     for (const p of dayData.programmes) {
@@ -616,7 +624,7 @@ function renderDateStrip() {
     for (const hit of getAllRadarHits()) radarDates.add(hit.date);
   }
 
-  wrap.innerHTML = state.meta.dates.map((d) => {
+  wrap.innerHTML = getVisibleDates().map((d) => {
     const { top, num } = formatDayLabel(d.date);
     const active = d.date === state.selectedDate ? "active" : "";
     const dots = [
@@ -827,7 +835,7 @@ function renderSearchView() {
   const q = state.searchQuery.trim().toLowerCase();
   const enabled = getEnabledChannelSet();
   const tvResults = [];
-  for (const d of state.meta.dates) {
+  for (const d of getVisibleDates()) {
     const dayData = state.daysCache.get(d.date);
     if (!dayData) continue;
     for (const p of dayData.programmes) {
