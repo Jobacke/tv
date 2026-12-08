@@ -18,7 +18,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.5.0";
+const APP_VERSION = "1.5.1";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -55,6 +55,7 @@ const state = {
   tvFromTime: "",    // e.g. '18:00', '22:00'
   tvGenres: [],      // [] = alle Rubriken, otherwise multi-select array
   tvChannels: [],    // [] = alle aktiven Sender, otherwise multi-select array
+  tvChannelFilterOpen: false,
   tvViewMode: localStorage.getItem(STORAGE_KEYS.viewMode) || "cards", // 'cards' | 'list' | 'compare'
   footballFilter: "all",
   netflixFilter: "all",
@@ -1210,42 +1211,44 @@ function renderTvView() {
     </div>
 
     <div class="filter-section">
-      <!-- Row 1: Uhrzeit -->
+      <!-- Kompakte Uhrzeit-Leiste + optionaler Sender-Filter-Klappbutton -->
       <div class="filter-row">
-        <span class="filter-row-label">Uhrzeit</span>
-        <div class="filter-pills">
+        <div class="filter-pills" style="width:100%;">
           <button class="pill-btn ${state.tvTimeMode === "all" ? "active" : ""}" data-time-mode="all">Ganzer Tag</button>
           <button class="pill-btn ${state.tvTimeMode === "now" ? "active" : ""}" data-time-mode="now">● Jetzt</button>
           <button class="pill-btn ${state.tvTimeMode === "primetime" ? "active" : ""}" data-time-mode="primetime">20:15 Prime</button>
           <label class="time-select-wrap ${state.tvTimeMode === "from" && state.tvFromTime ? "active" : ""}">
             <span>Ab:</span>
             <select id="tv-from-time" class="time-select" aria-label="Uhrzeit ab auswählen">
-              <option value="">Uhrzeit wählen…</option>
+              <option value="">Uhrzeit…</option>
               ${TIME_OPTIONS.map((t) => `<option value="${t}" ${state.tvTimeMode === "from" && state.tvFromTime === t ? "selected" : ""}>${t} Uhr</option>`).join("")}
             </select>
           </label>
-        </div>
-      </div>
-
-      <!-- Row 2: Sender (Mehrfachauswahl + Sender verwalten) -->
-      <div class="filter-row">
-        <span class="filter-row-label">Sender</span>
-        <div class="filter-pills">
-          <button class="pill-btn ${state.tvChannels.length === 0 ? "active" : ""}" data-ch-reset="1">Alle aktiven</button>
-          <button class="pill-btn ${isFavSelectionActive ? "active" : ""}" data-ch-favs="1">★ Favoriten</button>
-          ${activeChannelList.map((c) => {
-            const on = state.tvChannels.includes(c.id);
-            return `
-              <button class="pill-btn ${on ? "active" : ""}" data-ch-toggle="${c.id}" title="${esc(c.name)} (Mehrfachauswahl möglich)">
-                ${on ? "✓ " : (favSet.has(c.id) ? "★ " : "")}${esc(c.short)}
-              </button>
-            `;
-          }).join("")}
-          <button class="pill-btn" id="inline-manage-channels" title="Sender komplett abwählen oder hinzufügen">
-            ⚙ Sender verwalten${hiddenCount > 0 ? ` (${hiddenCount} ausgeblendet)` : ""}
+          <button class="pill-btn ${state.tvChannels.length > 0 || state.tvChannelFilterOpen ? "active" : ""}" id="toggle-ch-filter-btn" title="Einzelne Sender vorübergehend filtern">
+            📺 Sender${state.tvChannels.length > 0 ? ` (${state.tvChannels.length})` : ""} ${state.tvChannelFilterOpen ? "▴" : "▾"}
           </button>
         </div>
       </div>
+
+      ${state.tvChannelFilterOpen ? `
+        <div class="filter-row" style="padding-top:8px;border-top:1px solid var(--border);">
+          <div class="filter-pills">
+            <button class="pill-btn ${state.tvChannels.length === 0 ? "active" : ""}" data-ch-reset="1">Alle aktiven</button>
+            <button class="pill-btn ${isFavSelectionActive ? "active" : ""}" data-ch-favs="1">★ Favoriten</button>
+            ${activeChannelList.map((c) => {
+              const on = state.tvChannels.includes(c.id);
+              return `
+                <button class="pill-btn ${on ? "active" : ""}" data-ch-toggle="${c.id}" title="${esc(c.name)} (Mehrfachauswahl möglich)">
+                  ${on ? "✓ " : (favSet.has(c.id) ? "★ " : "")}${esc(c.short)}
+                </button>
+              `;
+            }).join("")}
+            <button class="pill-btn" id="inline-manage-channels" title="Sender dauerhaft sortieren oder ausblenden">
+              ⚙ Verwalten${hiddenCount > 0 ? ` (${hiddenCount} aus)` : ""}
+            </button>
+          </div>
+        </div>
+      ` : ""}
     </div>
 
     ${dayData.tvCount === 0 ? `
@@ -1930,6 +1933,12 @@ function bindViewEvents() {
       }
       renderActiveView();
     });
+  });
+
+  // Toggle collapsible channel filter bar
+  root.querySelector("#toggle-ch-filter-btn")?.addEventListener("click", () => {
+    state.tvChannelFilterOpen = !state.tvChannelFilterOpen;
+    renderActiveView();
   });
 
   // TV Channels Multi-Select

@@ -1,6 +1,6 @@
 {
-  "version": "1.5.0",
+  "version": "1.5.1",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Kompaktes Wochen-/Monatskalender-Menü (Mo–So) statt langer Tagesliste – inkl. ‹ / › Tageswechsel & Schnell-Sprung"
+  "notes": "Senderauswahl & Verwaltung standardmäßig ausgeblendet (versteckt unter ⚙ Einstellungen + optional aufklappbarer Filter)"
 }
