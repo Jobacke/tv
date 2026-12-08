@@ -19,7 +19,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.5.10";
+const APP_VERSION = "1.6.0";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -64,6 +64,7 @@ const state = {
   netflixTypeFilter: "all", // 'all' | 'Film' | 'Serie'
   netflixTop10FilmsDesc: false,
   netflixTop10SeriesDesc: false,
+  netflixRefreshOpen: false,
   netflixHistoryQuery: "",
   netflixProfiles: loadJson(STORAGE_KEYS.netflixProfiles, {
     Johannes: { name: "Johannes", history: [], importedAt: null }
@@ -1357,48 +1358,73 @@ function renderNetflixView() {
     : "Netflix Deutschland Top 10";
 
   return `
-    <section class="nf-profile-panel">
-      <div class="nf-profile-top">
-        <div>
-          <h2 class="section-title">🎬 Netflix-Zentrale • Profil „${esc(prof.name)}“</h2>
-          <span class="section-sub">
-            ${history.length > 0
-              ? `${watchingList.length} am Schauen • ${seenList.length} bereits gesehen${prof.importedAt ? ` • Import: ${esc(prof.importedAt)}` : ""} • 100 % lokal auf deinem Gerät`
-              : "Importiere deinen offiziellen Netflix-Verlauf (ohne Passwort) – für Weitersehen, Gesehen & persönliche Empfehlungen."}
-          </span>
-        </div>
-        ${getLockedNfProfile() ? "" : `
-          <div class="nf-profile-switcher">
-            ${profileNames.map((name) => `
-              <button type="button" class="nf-profile-pill ${name === prof.name ? "active" : ""}" data-nf-profile="${esc(name)}">
-                👤 ${esc(name)}
-              </button>
-            `).join("")}
-            <button type="button" class="nf-profile-pill" id="nf-add-profile-btn">+ Profil</button>
+    <section class="nf-hero-bar">
+      <div class="nf-hero-top">
+        <div class="nf-hero-id">
+          <div class="nf-n-mark" aria-hidden="true">N</div>
+          <div>
+            <div class="nf-hero-title-row">
+              <h2 class="nf-hero-title">Netflix</h2>
+              <span class="genre-tag" style="color:var(--text);font-weight:700;">${esc(prof.name)}</span>
+            </div>
+            <div class="nf-hero-stats">
+              ${history.length > 0
+                ? `<span>${watchingList.length} aktiv</span><span>•</span><span>${seenList.length} gesehen</span>${prof.importedAt ? `<span>•</span><span>Stand ${esc(prof.importedAt)}</span>` : ""}${isSyncConfigured() ? `<span>•</span><span style="color:var(--green);">☁️ Synchron</span>` : ""}`
+                : `<span>Noch kein Verlauf importiert</span>`}
+            </div>
           </div>
-        `}
+        </div>
+
+        <div class="nf-hero-controls">
+          ${getLockedNfProfile() ? "" : `
+            <div class="nf-profile-switcher" role="tablist" aria-label="Netflix-Profil wechseln">
+              ${profileNames.map((name) => `
+                <button type="button" class="nf-profile-pill ${name === prof.name ? "active" : ""}" data-nf-profile="${esc(name)}">
+                  ${esc(name)}
+                </button>
+              `).join("")}
+              <button type="button" class="nf-profile-pill" id="nf-add-profile-btn" title="Neues Profil anlegen">+</button>
+            </div>
+          `}
+          <button type="button" class="nf-refresh-trigger ${state.netflixRefreshOpen ? "active" : ""}" id="toggle-nf-refresh-btn" title="10-Sekunden-Refresh am Mac">
+            <span>↻</span>
+            <span>CSV-Refresh</span>
+          </button>
+        </div>
       </div>
 
-      <details class="nf-refresh-details">
-        <summary>⚡ 10-Sekunden-Refresh (CSV-Update am Mac für „${esc(prof.name)}“)</summary>
-        <div class="nf-dropzone" id="nf-dropzone">
-          <div class="nf-dropzone-text">
-            <span class="nf-dropzone-title">CSV-Update am Mac für „${esc(prof.name)}“</span>
-            <span class="nf-dropzone-sub">1. Verlauf bei Netflix laden → 2. <code>NetflixViewingHistory.csv</code> hier hineinziehen (oder auswählen). ${isSyncConfigured() ? "☁️ Danach automatisch auf allen iPhones aktuell." : ""}</span>
+      ${state.netflixRefreshOpen ? `
+        <div class="nf-refresh-drawer">
+          <div class="nf-step-card">
+            <div class="nf-step-head">
+              <span class="nf-step-num">1</span>
+              <span class="nf-step-title">Verlauf bei Netflix herunterladen</span>
+            </div>
+            <p class="nf-step-desc">Öffne deinen Titelverlauf für <strong>${esc(prof.name)}</strong> und klicke dort ganz unten auf <em>„Alle herunterladen“</em>.</p>
+            <div class="nf-step-actions">
+              <a class="btn btn-secondary" href="https://www.netflix.com/viewingactivity" target="_blank" rel="noopener">
+                Netflix öffnen ↗
+              </a>
+            </div>
           </div>
-          <div class="nf-import-actions">
-            <a class="btn btn-secondary" href="https://www.netflix.com/viewingactivity" target="_blank" rel="noopener">
-              1. Netflix-Verlauf öffnen ↗
-            </a>
-            <label class="btn btn-primary" style="cursor:pointer;">
-              2. CSV auswählen / droppen
-              <input type="file" id="nf-csv-input" accept=".csv,text/csv" style="display:none;" />
-            </label>
-            ${history.length === 0 ? `<button type="button" class="btn btn-secondary" id="nf-load-demo-btn">✨ Demo</button>` : ""}
-            ${history.length > 0 ? `<button type="button" class="mini-btn" id="nf-clear-history-btn" title="Verlauf dieses Profils zurücksetzen">Leeren</button>` : ""}
+
+          <div class="nf-step-card drop-card" id="nf-dropzone">
+            <div class="nf-step-head">
+              <span class="nf-step-num">2</span>
+              <span class="nf-step-title">CSV hier ablegen – fertig!</span>
+            </div>
+            <p class="nf-step-desc">Ziehe <code>NetflixViewingHistory.csv</code> einfach hier rein. ${isSyncConfigured() ? "Wird automatisch auf alle iPhones gesynct." : "Deine Bewertungen bleiben erhalten."}</p>
+            <div class="nf-step-actions">
+              <label class="btn btn-primary" style="cursor:pointer;">
+                📂 Datei wählen
+                <input type="file" id="nf-csv-input" accept=".csv,text/csv" style="display:none;" />
+              </label>
+              ${history.length === 0 ? `<button type="button" class="btn btn-secondary" id="nf-load-demo-btn">✨ Demo</button>` : ""}
+              ${history.length > 0 ? `<button type="button" class="mini-btn" id="nf-clear-history-btn" title="Verlauf dieses Profils zurücksetzen">Verlauf leeren</button>` : ""}
+            </div>
           </div>
         </div>
-      </details>
+      ` : ""}
     </section>
 
     <div class="toolbar">
@@ -2065,6 +2091,11 @@ function bindViewEvents() {
       state.netflixTypeFilter = btn.dataset.nfType;
       renderActiveView();
     });
+  });
+
+  root.querySelector("#toggle-nf-refresh-btn")?.addEventListener("click", () => {
+    state.netflixRefreshOpen = !state.netflixRefreshOpen;
+    renderActiveView();
   });
 
   root.querySelectorAll("[data-nf-profile]").forEach((btn) => {

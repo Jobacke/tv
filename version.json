@@ -1,6 +1,6 @@
 {
-  "version": "1.5.10",
+  "version": "1.6.0",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Leiste 'Deine Seh-DNA' im Netflix-Panel entfernt – Empfehlungen nutzen deinen Verlauf weiter im Hintergrund"
+  "notes": "Modernes Netflix-Header-Redesign (N-Emblem, Segmented-Profile-Switcher & aufklappbarer 2-Schritte CSV-Refresh am Mac)"
 }
