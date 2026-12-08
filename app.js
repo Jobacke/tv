@@ -1,13 +1,20 @@
-const APP_VERSION = "v1.0.3";
+const APP_VERSION = "v1.1.0";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
   radar: "tvk_radar_v1",
   favorites: "tvk_favorites_v1",
+  enabledChannels: "tvk_enabled_channels_v1",
   viewMode: "tvk_viewmode_v1"
 };
 
 const DEFAULT_RADAR = ["Tatort", "Bayern", "Champions League", "Doku", "Krimi", "Thriller"];
+const TIME_OPTIONS = [
+  "06:00", "08:00", "10:00", "12:00", "14:00", "16:00",
+  "17:00", "18:00", "19:00", "20:00", "20:15", "21:00",
+  "22:00", "23:00", "00:00"
+];
+const GENRE_OPTIONS = ["Spielfilm", "Krimi", "Serie", "Doku", "Show", "News & Talk", "Sport", "Fußball"];
 
 const state = {
   meta: null,
@@ -18,14 +25,18 @@ const state = {
   selectedDate: "",
   activeView: "foryou",
   searchQuery: "",
-  tvFilter: "all",
-  tvChannelFilter: "all",
-  tvViewMode: localStorage.getItem(STORAGE_KEYS.viewMode) || "cards",
+  // TV filters: time + multi-select genres + multi-select channels
+  tvTimeMode: "all", // 'all' | 'now' | 'primetime' | 'from'
+  tvFromTime: "",    // e.g. '18:00', '22:00'
+  tvGenres: [],      // [] = alle Rubriken, otherwise multi-select array
+  tvChannels: [],    // [] = alle aktiven Sender, otherwise multi-select array
+  tvViewMode: localStorage.getItem(STORAGE_KEYS.viewMode) || "cards", // 'cards' | 'list' | 'compare'
   footballFilter: "all",
   netflixFilter: "all",
   watchlist: loadJson(STORAGE_KEYS.watchlist, []),
   radarTerms: loadJson(STORAGE_KEYS.radar, DEFAULT_RADAR),
-  favoriteChannels: loadJson(STORAGE_KEYS.favorites, null)
+  favoriteChannels: loadJson(STORAGE_KEYS.favorites, null),
+  enabledChannels: loadJson(STORAGE_KEYS.enabledChannels, null)
 };
 
 function loadJson(key, fallback) {
@@ -49,13 +60,27 @@ function esc(str = "") {
     .replace(/"/g, "&quot;");
 }
 
-function formatDayLabel(dateStr, index) {
+function getBerlinDateOffset(offsetDays = 0) {
+  const dt = new Date(Date.now() + offsetDays * 86400000);
+  const parts = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Berlin",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(dt);
+  const y = parts.find((p) => p.type === "year").value;
+  const m = parts.find((p) => p.type === "month").value;
+  const d = parts.find((p) => p.type === "day").value;
+  return `${y}-${m}-${d}`;
+}
+
+function formatDayLabel(dateStr) {
   const [y, m, d] = dateStr.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
   const wd = new Intl.DateTimeFormat("de-DE", { weekday: "short" }).format(dt).replace(".", "");
   const num = `${d}.${m}.`;
-  if (index === 0) return { top: "Heute", num };
-  if (index === 1) return { top: "Morgen", num };
+  if (dateStr === getBerlinDateOffset(0)) return { top: "Heute", num };
+  if (dateStr === getBerlinDateOffset(1)) return { top: "Morgen", num };
   return { top: wd, num };
 }
 
@@ -69,6 +94,11 @@ function formatFullDate(dateStr) {
   }).format(dt);
 }
 
+function timeToMinutes(hhmm) {
+  const [h, m] = (hhmm || "00:00").split(":").map(Number);
+  return h * 60 + m;
+}
+
 function getLiveStatus(startIso, stopIso) {
   const now = Date.now();
   const s = new Date(startIso).getTime();
@@ -78,6 +108,15 @@ function getLiveStatus(startIso, stopIso) {
     return { isLive: true, pct };
   }
   return { isLive: false, pct: 0 };
+}
+
+function getEnabledChannelSet() {
+  return new Set(state.enabledChannels || []);
+}
+
+function isChannelEnabled(channelId) {
+  if (!state.enabledChannels) return true;
+  return state.enabledChannels.includes(channelId);
 }
 
 function showToast(msg) {
@@ -147,11 +186,20 @@ async function initData() {
     document.getElementById("footer-version").textContent = vText;
   }
 
+  const allChannelIds = state.meta.channels.map((c) => c.id);
+  if (!state.enabledChannels) {
+    state.enabledChannels = [...allChannelIds];
+  } else {
+    state.enabledChannels = state.enabledChannels.filter((id) => allChannelIds.includes(id));
+  }
+
   if (!state.favoriteChannels) {
     state.favoriteChannels = state.meta.channels.filter((c) => c.defaultFav).map((c) => c.id);
   }
 
-  state.selectedDate = state.meta.dates[0]?.date || "";
+  const todayBerlin = getBerlinDateOffset(0);
+  const hasToday = state.meta.dates.some((d) => d.date === todayBerlin);
+  state.selectedDate = hasToday ? todayBerlin : (state.meta.dates[0]?.date || "");
   await loadDay(state.selectedDate);
 
   // Update counters & freshness
@@ -173,7 +221,6 @@ async function initData() {
   renderDateStrip();
   renderActiveView();
 
-  // Preload remaining 14 days in background for instant radar & 15-day search
   preloadAllDays();
 }
 
@@ -244,7 +291,7 @@ function downloadIcs(items, filename = "personal-tv.ics") {
   showToast(`Kalenderdatei (${events.length} Termin${events.length > 1 ? "e" : ""}) heruntergeladen`);
 }
 
-// Radar Matching across all loaded days
+// Radar Matching across all loaded days (respecting enabled channels)
 function matchesRadar(prog) {
   if (!state.radarTerms.length) return null;
   const hay = `${prog.title} ${prog.subtitle || ""} ${prog.desc || ""} ${prog.genre || ""} ${prog.channelName || ""}`.toLowerCase();
@@ -257,10 +304,12 @@ function matchesRadar(prog) {
 function getAllRadarHits() {
   const hits = [];
   const seen = new Set();
+  const enabled = getEnabledChannelSet();
   for (const d of state.meta?.dates || []) {
     const dayData = state.daysCache.get(d.date);
     if (!dayData) continue;
     for (const p of dayData.programmes) {
+      if (!enabled.has(p.channelId)) continue;
       if (new Date(p.stop).getTime() < Date.now()) continue;
       const matched = matchesRadar(p);
       if (matched && !seen.has(p.id)) {
@@ -283,8 +332,8 @@ function renderDateStrip() {
     for (const hit of getAllRadarHits()) radarDates.add(hit.date);
   }
 
-  wrap.innerHTML = state.meta.dates.map((d, i) => {
-    const { top, num } = formatDayLabel(d.date, i);
+  wrap.innerHTML = state.meta.dates.map((d) => {
+    const { top, num } = formatDayLabel(d.date);
     const active = d.date === state.selectedDate ? "active" : "";
     const dots = [
       d.footballCount > 0 ? `<span class="day-dot fb" title="${d.footballCount} Fußballspiele"></span>` : "",
@@ -316,7 +365,8 @@ function renderProgramCard(p, showDateBadge = false) {
   const saved = isSaved(p.id);
   const darkText = p.channelColor === "#facc15" || p.channelColor === "#eab308" ? "dark-text" : "";
   const isPrimeFb = p.channelId === "prime-football";
-  const datePrefix = showDateBadge ? `${formatDayLabel(p.date || p.start.slice(0, 10), -1).top} ${formatDayLabel(p.date || p.start.slice(0, 10), -1).num} • ` : "";
+  const lbl = formatDayLabel(p.date || p.start.slice(0, 10));
+  const datePrefix = showDateBadge ? `${lbl.top} ${lbl.num} • ` : "";
 
   return `
     <article class="prog-card ${live.isLive ? "is-live" : ""} ${isPrimeFb ? "is-prime-fb" : ""}" data-open-id="${esc(p.id)}" data-open-date="${esc(p.date || state.selectedDate)}">
@@ -404,11 +454,13 @@ function renderNetflixCard(item) {
 // Views
 function renderSearchView() {
   const q = state.searchQuery.trim().toLowerCase();
+  const enabled = getEnabledChannelSet();
   const tvResults = [];
   for (const d of state.meta.dates) {
     const dayData = state.daysCache.get(d.date);
     if (!dayData) continue;
     for (const p of dayData.programmes) {
+      if (!enabled.has(p.channelId)) continue;
       const hay = `${p.title} ${p.subtitle || ""} ${p.desc || ""} ${p.channelName} ${p.genre}`.toLowerCase();
       if (hay.includes(q)) tvResults.push({ ...p, date: d.date });
     }
@@ -431,30 +483,26 @@ function renderSearchView() {
 }
 
 function renderForYouView() {
-  const todayStr = state.meta.dates[0]?.date;
-  const todayData = state.daysCache.get(todayStr) || { programmes: [] };
+  const todayStr = getBerlinDateOffset(0);
+  const todayData = state.daysCache.get(todayStr) || state.daysCache.get(state.meta.dates[0]?.date) || { programmes: [] };
   const selectedData = state.daysCache.get(state.selectedDate) || { programmes: [] };
-  const favSet = new Set(state.favoriteChannels);
+  const enabled = getEnabledChannelSet();
+  const favSet = new Set(state.favoriteChannels.filter((id) => enabled.has(id)));
 
-  // 1. Live Now (favorites first)
   const liveNow = todayData.programmes
-    .filter((p) => getLiveStatus(p.start, p.stop).isLive && favSet.has(p.channelId))
+    .filter((p) => enabled.has(p.channelId) && getLiveStatus(p.start, p.stop).isLive && (favSet.size ? favSet.has(p.channelId) : true))
     .slice(0, 6);
 
-  // 2. Prime Time 20:15 for selected date
   const primeTime = selectedData.programmes
-    .filter((p) => p.isPrimeTime && favSet.has(p.channelId))
+    .filter((p) => enabled.has(p.channelId) && p.isPrimeTime && (favSet.size ? favSet.has(p.channelId) : true))
     .slice(0, 8);
 
-  // 3. Radar Hits across 15 days
   const radarHits = getAllRadarHits().slice(0, 9);
 
-  // 4. Upcoming Football highlights (next 4)
   const upcomingFb = state.football
     .filter((m) => new Date(m.stop).getTime() >= Date.now())
     .slice(0, 4);
 
-  // 5. Netflix Top Picks (Top 3 Films + Top 3 Series)
   const nfPicks = [
     ...(state.netflix.films || []).slice(0, 3),
     ...(state.netflix.series || []).slice(0, 3)
@@ -524,59 +572,172 @@ function renderForYouView() {
   `;
 }
 
+function matchesFromTime(prog, fromTimeStr) {
+  const fromMin = timeToMinutes(fromTimeStr);
+  const startMin = timeToMinutes(prog.startTime);
+  let endMin = timeToMinutes(prog.endTime);
+  if (endMin <= startMin) endMin += 24 * 60; // crosses midnight
+
+  if (fromTimeStr === "00:00") {
+    return startMin < 360 || startMin >= 23 * 60;
+  }
+  // Starts at/after fromMin, OR is currently running at fromMin
+  return startMin >= fromMin || (startMin < fromMin && endMin > fromMin);
+}
+
+function renderCompareView(list, activeChannelList) {
+  // Determine which channels to show as side-by-side columns
+  const selectedChannels = state.tvChannels.length
+    ? activeChannelList.filter((c) => state.tvChannels.includes(c.id))
+    : activeChannelList.filter((c) => list.some((p) => p.channelId === c.id)).slice(0, 8);
+
+  if (!selectedChannels.length) {
+    return `<div class="empty-state">Wähle oben ein oder mehrere Sender aus, um ihr Programm direkt nebeneinander zu vergleichen.</div>`;
+  }
+
+  return `
+    <div class="compare-grid">
+      ${selectedChannels.map((ch) => {
+        const chProgs = list.filter((p) => p.channelId === ch.id).slice(0, 28);
+        const darkText = ch.color === "#facc15" || ch.color === "#eab308" ? "dark-text" : "";
+        return `
+          <div class="compare-col">
+            <div class="compare-col-head">
+              <span class="channel-pill ${darkText}" style="background:${esc(ch.color)}">${esc(ch.name)}</span>
+              <span class="section-sub">${chProgs.length} Send.</span>
+            </div>
+            <div class="compare-col-list">
+              ${chProgs.length ? chProgs.map((p) => {
+                const live = getLiveStatus(p.start, p.stop);
+                const saved = isSaved(p.id);
+                return `
+                  <div class="compare-item ${live.isLive ? "is-live" : ""}" data-open-id="${esc(p.id)}" data-open-date="${esc(state.selectedDate)}">
+                    <div class="compare-item-top">
+                      <span class="time-label">
+                        ${live.isLive ? `<span class="live-dot">LIVE</span>` : ""}
+                        ${esc(p.startTime)}–${esc(p.endTime)}
+                      </span>
+                      <button class="mini-btn ${saved ? "saved" : ""}" data-save-id="${esc(p.id)}" data-save-date="${esc(state.selectedDate)}">${saved ? "★" : "☆"}</button>
+                    </div>
+                    <div class="compare-item-title">${esc(p.title)}</div>
+                    <div class="compare-item-meta">${esc(p.genre)} • ${p.durationMin} Min.</div>
+                  </div>
+                `;
+              }).join("") : `<div class="compare-item"><span class="compare-item-meta">Keine Treffer für diesen Filter.</span></div>`}
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
 function renderTvView() {
   const dayData = state.daysCache.get(state.selectedDate) || { programmes: [], tvCount: 0 };
+  const enabled = getEnabledChannelSet();
   const favSet = new Set(state.favoriteChannels);
-  const filters = [
-    { id: "all", label: "Alle" },
-    { id: "favs", label: "★ Favoriten" },
-    { id: "now", label: "● Jetzt" },
-    { id: "primetime", label: "20:15 Prime" },
-    { id: "late", label: "Ab 22:00" },
-    { id: "Spielfilm", label: "Spielfilm" },
-    { id: "Krimi", label: "Krimi" },
-    { id: "Doku", label: "Doku" },
-    { id: "Show", label: "Show" },
-    { id: "Fußball", label: "Fußball" }
-  ];
+  const activeChannelList = state.meta.channels.filter((c) => enabled.has(c.id));
 
-  let list = dayData.programmes.slice();
-  if (state.tvChannelFilter !== "all") {
-    list = list.filter((p) => p.channelId === state.tvChannelFilter);
+  // Clean out any selected channels that were disabled
+  state.tvChannels = state.tvChannels.filter((id) => enabled.has(id));
+
+  let list = dayData.programmes.filter((p) => enabled.has(p.channelId));
+
+  // 1. Multi-select Channel filter
+  if (state.tvChannels.length > 0) {
+    const chSet = new Set(state.tvChannels);
+    list = list.filter((p) => chSet.has(p.channelId));
   }
-  if (state.tvFilter === "favs") list = list.filter((p) => favSet.has(p.channelId));
-  else if (state.tvFilter === "now") list = list.filter((p) => getLiveStatus(p.start, p.stop).isLive);
-  else if (state.tvFilter === "primetime") list = list.filter((p) => p.isPrimeTime);
-  else if (state.tvFilter === "late") list = list.filter((p) => p.startTime >= "22:00");
-  else if (state.tvFilter !== "all") list = list.filter((p) => p.genre === state.tvFilter);
 
-  const channelChips = state.meta.channels.filter((c) => c.group !== "football" || favSet.has(c.id));
+  // 2. Time filter
+  if (state.tvTimeMode === "now") {
+    list = list.filter((p) => getLiveStatus(p.start, p.stop).isLive);
+  } else if (state.tvTimeMode === "primetime") {
+    list = list.filter((p) => p.isPrimeTime);
+  } else if (state.tvTimeMode === "from" && state.tvFromTime) {
+    list = list.filter((p) => matchesFromTime(p, state.tvFromTime));
+  }
+
+  // 3. Multi-select Genre filter
+  if (state.tvGenres.length > 0) {
+    const gSet = new Set(state.tvGenres);
+    list = list.filter((p) => gSet.has(p.genre));
+  }
+
+  const favIdsActive = activeChannelList.filter((c) => favSet.has(c.id)).map((c) => c.id);
+  const isFavSelectionActive =
+    favIdsActive.length > 0 &&
+    state.tvChannels.length === favIdsActive.length &&
+    favIdsActive.every((id) => state.tvChannels.includes(id));
+
+  const hiddenCount = state.meta.channels.length - activeChannelList.length;
 
   return `
     <div class="section-head">
-      <h2 class="section-title">📺 Programm • ${esc(formatFullDate(state.selectedDate))}</h2>
-      <span class="section-sub">${list.length} Sendungen angezeigt</span>
-    </div>
-
-    <div class="toolbar">
-      <div class="filter-pills">
-        ${filters.map((f) => `
-          <button class="pill-btn ${state.tvFilter === f.id ? "active" : ""}" data-tv-filter="${f.id}">${f.label}</button>
-        `).join("")}
+      <div>
+        <h2 class="section-title">📺 Programm • ${esc(formatFullDate(state.selectedDate))}</h2>
+        <span class="section-sub">
+          ${list.length} Sendungen
+          ${state.tvChannels.length ? ` • ${state.tvChannels.length} Sender gewählt` : ` • ${activeChannelList.length} aktive Sender`}
+          ${state.tvGenres.length ? ` • ${state.tvGenres.length} Rubrik${state.tvGenres.length > 1 ? "en" : ""}` : ""}
+        </span>
       </div>
       <div class="view-switch">
         <button class="${state.tvViewMode === "cards" ? "active" : ""}" data-viewmode="cards">Karten</button>
         <button class="${state.tvViewMode === "list" ? "active" : ""}" data-viewmode="list">Zeitliste</button>
+        <button class="${state.tvViewMode === "compare" ? "active" : ""}" data-viewmode="compare" title="Gewählte Sender direkt nebeneinander vergleichen">Vergleich</button>
       </div>
     </div>
 
-    <div class="filter-pills" style="margin-bottom:16px;">
-      <button class="pill-btn ${state.tvChannelFilter === "all" ? "active" : ""}" data-ch-filter="all">Alle Sender</button>
-      ${channelChips.map((c) => `
-        <button class="pill-btn ${state.tvChannelFilter === c.id ? "active" : ""}" data-ch-filter="${c.id}">
-          ${favSet.has(c.id) ? "★ " : ""}${esc(c.short)}
-        </button>
-      `).join("")}
+    <div class="filter-section">
+      <!-- Row 1: Uhrzeit -->
+      <div class="filter-row">
+        <span class="filter-row-label">Uhrzeit</span>
+        <div class="filter-pills">
+          <button class="pill-btn ${state.tvTimeMode === "all" ? "active" : ""}" data-time-mode="all">Ganzer Tag</button>
+          <button class="pill-btn ${state.tvTimeMode === "now" ? "active" : ""}" data-time-mode="now">● Jetzt</button>
+          <button class="pill-btn ${state.tvTimeMode === "primetime" ? "active" : ""}" data-time-mode="primetime">20:15 Prime</button>
+          <label class="time-select-wrap ${state.tvTimeMode === "from" && state.tvFromTime ? "active" : ""}">
+            <span>Ab:</span>
+            <select id="tv-from-time" class="time-select" aria-label="Uhrzeit ab auswählen">
+              <option value="">Uhrzeit wählen…</option>
+              ${TIME_OPTIONS.map((t) => `<option value="${t}" ${state.tvTimeMode === "from" && state.tvFromTime === t ? "selected" : ""}>${t} Uhr</option>`).join("")}
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <!-- Row 2: Rubriken (Mehrfachauswahl) -->
+      <div class="filter-row">
+        <span class="filter-row-label">Rubriken</span>
+        <div class="filter-pills">
+          <button class="pill-btn ${state.tvGenres.length === 0 ? "active" : ""}" data-genre-reset="1">Alle</button>
+          ${GENRE_OPTIONS.map((g) => {
+            const on = state.tvGenres.includes(g);
+            return `<button class="pill-btn ${on ? "active" : ""}" data-genre-toggle="${esc(g)}">${on ? "✓ " : ""}${esc(g)}</button>`;
+          }).join("")}
+        </div>
+      </div>
+
+      <!-- Row 3: Sender (Mehrfachauswahl + Sender verwalten) -->
+      <div class="filter-row">
+        <span class="filter-row-label">Sender</span>
+        <div class="filter-pills">
+          <button class="pill-btn ${state.tvChannels.length === 0 ? "active" : ""}" data-ch-reset="1">Alle aktiven</button>
+          <button class="pill-btn ${isFavSelectionActive ? "active" : ""}" data-ch-favs="1">★ Favoriten</button>
+          ${activeChannelList.map((c) => {
+            const on = state.tvChannels.includes(c.id);
+            return `
+              <button class="pill-btn ${on ? "active" : ""}" data-ch-toggle="${c.id}" title="${esc(c.name)} (Mehrfachauswahl möglich)">
+                ${on ? "✓ " : (favSet.has(c.id) ? "★ " : "")}${esc(c.short)}
+              </button>
+            `;
+          }).join("")}
+          <button class="pill-btn" id="inline-manage-channels" title="Sender komplett abwählen oder hinzufügen">
+            ⚙ Sender verwalten${hiddenCount > 0 ? ` (${hiddenCount} ausgeblendet)` : ""}
+          </button>
+        </div>
+      </div>
     </div>
 
     ${dayData.tvCount === 0 ? `
@@ -585,27 +746,31 @@ function renderTvView() {
       </div>
     ` : ""}
 
-    ${list.length === 0
-      ? `<div class="empty-state">Keine Sendungen für den gewählten Filter gefunden.</div>`
-      : state.tvViewMode === "cards"
-        ? `<div class="cards-grid">${list.slice(0, 120).map((p) => renderProgramCard({ ...p, date: state.selectedDate })).join("")}</div>`
-        : `<div class="compact-list">${list.slice(0, 160).map((p) => {
-            const saved = isSaved(p.id);
-            const darkText = p.channelColor === "#facc15" ? "dark-text" : "";
-            return `
-              <div class="compact-row" data-open-id="${esc(p.id)}" data-open-date="${esc(state.selectedDate)}">
-                <span class="compact-time">${esc(p.startTime)}–${esc(p.endTime)}</span>
-                <span class="channel-pill ${darkText}" style="background:${esc(p.channelColor)};justify-content:center;">${esc(p.channelShort)}</span>
-                <div>
-                  <div class="compact-title">${esc(p.title)}</div>
-                  <div class="compact-meta">${esc(p.genre)} • ${p.durationMin} Min.${p.subtitle ? ` • ${esc(p.subtitle)}` : ""}</div>
-                </div>
-                <div class="card-mini-actions">
-                  <button class="mini-btn ${saved ? "saved" : ""}" data-save-id="${esc(p.id)}" data-save-date="${esc(state.selectedDate)}">${saved ? "★" : "☆"}</button>
-                </div>
-              </div>
-            `;
-          }).join("")}</div>`
+    ${activeChannelList.length === 0
+      ? `<div class="empty-state">Du hast aktuell alle Sender ausgeblendet. Klicke auf <strong>⚙ Sender verwalten</strong>, um Sender wieder hinzuzufügen.</div>`
+      : state.tvViewMode === "compare"
+        ? renderCompareView(list, activeChannelList)
+        : list.length === 0
+          ? `<div class="empty-state">Keine Sendungen für diese Filter-Kombination gefunden.</div>`
+          : state.tvViewMode === "cards"
+            ? `<div class="cards-grid">${list.slice(0, 120).map((p) => renderProgramCard({ ...p, date: state.selectedDate })).join("")}</div>`
+            : `<div class="compact-list">${list.slice(0, 160).map((p) => {
+                const saved = isSaved(p.id);
+                const darkText = p.channelColor === "#facc15" ? "dark-text" : "";
+                return `
+                  <div class="compact-row" data-open-id="${esc(p.id)}" data-open-date="${esc(state.selectedDate)}">
+                    <span class="compact-time">${esc(p.startTime)}–${esc(p.endTime)}</span>
+                    <span class="channel-pill ${darkText}" style="background:${esc(p.channelColor)};justify-content:center;">${esc(p.channelShort)}</span>
+                    <div>
+                      <div class="compact-title">${esc(p.title)}</div>
+                      <div class="compact-meta">${esc(p.genre)} • ${p.durationMin} Min.${p.subtitle ? ` • ${esc(p.subtitle)}` : ""}</div>
+                    </div>
+                    <div class="card-mini-actions">
+                      <button class="mini-btn ${saved ? "saved" : ""}" data-save-id="${esc(p.id)}" data-save-date="${esc(state.selectedDate)}">${saved ? "★" : "☆"}</button>
+                    </div>
+                  </div>
+                `;
+              }).join("")}</div>`
     }
   `;
 }
@@ -623,7 +788,7 @@ function renderFootballView() {
 
   const dayData = state.daysCache.get(state.selectedDate) || { programmes: [] };
   const linearSports = dayData.programmes.filter(
-    (p) => !p.isFootballMatch && ["sky-bl", "sky-bl1", "sky-top", "dazn1", "dazn2"].includes(p.channelId)
+    (p) => !p.isFootballMatch && ["sky-bl", "sky-bl1", "sky-top", "dazn1", "dazn2"].includes(p.channelId) && isChannelEnabled(p.channelId)
   ).slice(0, 12);
 
   return `
@@ -736,7 +901,6 @@ function renderActiveView() {
   const root = document.getElementById("view-root");
   const dateStripWrap = document.getElementById("date-strip-wrap");
 
-  // Show date strip on ForYou, TV, Football (hide only when searching or on Netflix/Watchlist)
   const showDateStrip = !state.searchQuery.trim() && ["foryou", "tv", "football"].includes(state.activeView);
   dateStripWrap.classList.toggle("hidden", !showDateStrip);
 
@@ -807,30 +971,67 @@ function openDetailModal(item) {
   });
 }
 
-function openChannelsModal() {
-  const modal = document.getElementById("channels-modal");
+function renderChannelsManagerList() {
   const listEl = document.getElementById("channels-manager-list");
+  const enabledSet = getEnabledChannelSet();
   const favSet = new Set(state.favoriteChannels);
 
-  listEl.innerHTML = state.meta.channels.map((ch) => `
-    <button type="button" class="channel-toggle ${favSet.has(ch.id) ? "active" : ""}" data-toggle-ch="${ch.id}">
-      <span class="channel-dot" style="background:${ch.color}"></span>
-      <span>${esc(ch.name)}</span>
-    </button>
-  `).join("");
+  listEl.innerHTML = state.meta.channels.map((ch) => {
+    const isOn = enabledSet.has(ch.id);
+    const isFav = favSet.has(ch.id);
+    return `
+      <div class="channel-row ${isOn ? "" : "disabled"}">
+        <div class="channel-row-left" data-mgr-enable="${ch.id}">
+          <span class="channel-dot" style="background:${ch.color}"></span>
+          <span class="channel-row-name">${esc(ch.name)}</span>
+        </div>
+        <div class="channel-row-actions">
+          <button type="button" class="fav-star-btn ${isFav ? "active" : ""}" data-mgr-fav="${ch.id}" title="Als Lieblingssender markieren">
+            ${isFav ? "★" : "☆"}
+          </button>
+          <button type="button" class="ch-enable-btn ${isOn ? "" : "off"}" data-mgr-enable="${ch.id}">
+            ${isOn ? "Aktiv" : "Aus"}
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("");
 
-  listEl.querySelectorAll("[data-toggle-ch]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const id = btn.dataset.toggleCh;
-      if (favSet.has(id)) favSet.delete(id);
-      else favSet.add(id);
-      state.favoriteChannels = [...favSet];
-      saveJson(STORAGE_KEYS.favorites, state.favoriteChannels);
-      btn.classList.toggle("active");
+  listEl.querySelectorAll("[data-mgr-enable]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const id = el.dataset.mgrEnable;
+      const set = getEnabledChannelSet();
+      if (set.has(id)) set.delete(id);
+      else set.add(id);
+      state.enabledChannels = [...set];
+      saveJson(STORAGE_KEYS.enabledChannels, state.enabledChannels);
+      renderChannelsManagerList();
     });
   });
 
-  modal.classList.remove("hidden");
+  listEl.querySelectorAll("[data-mgr-fav]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.mgrFav;
+      const set = new Set(state.favoriteChannels);
+      if (set.has(id)) set.delete(id);
+      else {
+        set.add(id);
+        // Ensure favorited channel is also enabled
+        if (!state.enabledChannels.includes(id)) {
+          state.enabledChannels.push(id);
+          saveJson(STORAGE_KEYS.enabledChannels, state.enabledChannels);
+        }
+      }
+      state.favoriteChannels = [...set];
+      saveJson(STORAGE_KEYS.favorites, state.favoriteChannels);
+      renderChannelsManagerList();
+    });
+  });
+}
+
+function openChannelsModal() {
+  renderChannelsManagerList();
+  document.getElementById("channels-modal").classList.remove("hidden");
 }
 
 function bindViewEvents() {
@@ -864,7 +1065,8 @@ function bindViewEvents() {
   // Quick jumps
   root.querySelectorAll("[data-jump-tv]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      state.tvFilter = btn.dataset.jumpTv;
+      state.tvTimeMode = btn.dataset.jumpTv;
+      state.tvFromTime = "";
       switchView("tv");
     });
   });
@@ -873,19 +1075,73 @@ function bindViewEvents() {
     btn.addEventListener("click", () => switchView(btn.dataset.switchView));
   });
 
-  // TV Filters
-  root.querySelectorAll("[data-tv-filter]").forEach((btn) => {
+  // TV Time Mode & Dropdown
+  root.querySelectorAll("[data-time-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      state.tvFilter = btn.dataset.tvFilter;
+      state.tvTimeMode = btn.dataset.timeMode;
+      state.tvFromTime = "";
       renderActiveView();
     });
   });
-  root.querySelectorAll("[data-ch-filter]").forEach((btn) => {
+
+  root.querySelector("#tv-from-time")?.addEventListener("change", (e) => {
+    const val = e.target.value;
+    if (val) {
+      state.tvTimeMode = "from";
+      state.tvFromTime = val;
+    } else {
+      state.tvTimeMode = "all";
+      state.tvFromTime = "";
+    }
+    renderActiveView();
+  });
+
+  // TV Genres Multi-Select
+  root.querySelector("[data-genre-reset]")?.addEventListener("click", () => {
+    state.tvGenres = [];
+    renderActiveView();
+  });
+
+  root.querySelectorAll("[data-genre-toggle]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      state.tvChannelFilter = btn.dataset.chFilter;
+      const g = btn.dataset.genreToggle;
+      if (state.tvGenres.includes(g)) {
+        state.tvGenres = state.tvGenres.filter((x) => x !== g);
+      } else {
+        state.tvGenres = [...state.tvGenres, g];
+      }
       renderActiveView();
     });
   });
+
+  // TV Channels Multi-Select
+  root.querySelector("[data-ch-reset]")?.addEventListener("click", () => {
+    state.tvChannels = [];
+    renderActiveView();
+  });
+
+  root.querySelector("[data-ch-favs]")?.addEventListener("click", () => {
+    const enabled = getEnabledChannelSet();
+    const favActive = state.favoriteChannels.filter((id) => enabled.has(id));
+    state.tvChannels = favActive;
+    renderActiveView();
+  });
+
+  root.querySelectorAll("[data-ch-toggle]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.chToggle;
+      if (state.tvChannels.includes(id)) {
+        state.tvChannels = state.tvChannels.filter((x) => x !== id);
+      } else {
+        state.tvChannels = [...state.tvChannels, id];
+      }
+      renderActiveView();
+    });
+  });
+
+  root.querySelector("#inline-manage-channels")?.addEventListener("click", openChannelsModal);
+
+  // View Mode Switch (Karten / Zeitliste / Vergleich)
   root.querySelectorAll("[data-viewmode]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.tvViewMode = btn.dataset.viewmode;
@@ -1086,16 +1342,44 @@ function initEvents() {
   const chModal = document.getElementById("channels-modal");
   const closeCh = () => {
     chModal.classList.add("hidden");
+    renderDateStrip();
     renderActiveView();
   };
   document.getElementById("channels-modal-close").addEventListener("click", closeCh);
   document.getElementById("channels-done-btn").addEventListener("click", closeCh);
-  document.getElementById("channels-reset-btn").addEventListener("click", () => {
-    state.favoriteChannels = state.meta.channels.filter((c) => c.defaultFav).map((c) => c.id);
-    saveJson(STORAGE_KEYS.favorites, state.favoriteChannels);
-    openChannelsModal();
-    showToast("Standard-Lieblingssender wiederhergestellt");
+
+  document.getElementById("channels-enable-all").addEventListener("click", () => {
+    state.enabledChannels = state.meta.channels.map((c) => c.id);
+    saveJson(STORAGE_KEYS.enabledChannels, state.enabledChannels);
+    renderChannelsManagerList();
+    showToast("Alle Sender aktiviert");
   });
+
+  document.getElementById("channels-main-only").addEventListener("click", () => {
+    state.enabledChannels = state.meta.channels
+      .filter((c) => c.group === "freetv" || c.group === "football")
+      .map((c) => c.id);
+    saveJson(STORAGE_KEYS.enabledChannels, state.enabledChannels);
+    renderChannelsManagerList();
+    showToast("Nur Hauptsender + Fußball aktiv");
+  });
+
+  document.getElementById("channels-disable-all").addEventListener("click", () => {
+    state.enabledChannels = [];
+    saveJson(STORAGE_KEYS.enabledChannels, []);
+    renderChannelsManagerList();
+    showToast("Alle Sender abgewählt");
+  });
+
+  document.getElementById("channels-reset-btn").addEventListener("click", () => {
+    state.enabledChannels = state.meta.channels.map((c) => c.id);
+    state.favoriteChannels = state.meta.channels.filter((c) => c.defaultFav).map((c) => c.id);
+    saveJson(STORAGE_KEYS.enabledChannels, state.enabledChannels);
+    saveJson(STORAGE_KEYS.favorites, state.favoriteChannels);
+    renderChannelsManagerList();
+    showToast("Standard wiederhergestellt");
+  });
+
   chModal.addEventListener("click", (e) => {
     if (e.target === chModal) closeCh();
   });

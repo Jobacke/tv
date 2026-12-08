@@ -23,7 +23,7 @@
         <div class="brand-text">
           <div class="brand-row">
             <h1>Personal-TV</h1>
-            <span class="version-badge" id="header-version" title="Aktive App-Version">v1.0.3</span>
+            <span class="version-badge" id="header-version" title="Aktive App-Version">v1.1.0</span>
           </div>
           <p class="brand-sub" id="data-freshness">Heute + 14 Tage • Free-TV, Fußball &amp; Netflix</p>
         </div>
@@ -35,8 +35,8 @@
           <input type="search" id="global-search" placeholder="Suche über alle 15 Tage (Film, Verein, Thema)..." autocomplete="off" />
           <button class="icon-clear hidden" id="clear-search" aria-label="Suche leeren">✕</button>
         </div>
-        <button class="icon-btn" id="open-channels-btn" title="Lieblingssender verwalten" aria-label="Lieblingssender verwalten">
-          <span>★</span>
+        <button class="icon-btn" id="open-channels-btn" title="Sender aktivieren, ausblenden &amp; Favoriten verwalten" aria-label="Sender verwalten">
+          <span>⚙</span>
         </button>
         <button class="icon-btn" id="theme-toggle" title="Design wechseln (Dunkel / Hell)" aria-label="Design wechseln">
           <span id="theme-icon">☀</span>
@@ -68,7 +68,7 @@
   <footer class="app-footer">
     <div class="footer-inner">
       <div>
-        <strong>Personal-TV</strong> <span class="version-badge small" id="footer-version">v1.0.3</span>
+        <strong>Personal-TV</strong> <span class="version-badge small" id="footer-version">v1.1.0</span>
         <span class="footer-sep">•</span>
         <span id="footer-meta">Daten werden geladen…</span>
       </div>
@@ -110,16 +110,21 @@
     </div>
   </div>
 
-  <!-- Channel Favorites Modal -->
+  <!-- Channel Manager Modal (Aktivieren / Ausblenden & Favoriten) -->
   <div class="modal-backdrop hidden" id="channels-modal" role="dialog" aria-modal="true" aria-labelledby="channels-modal-title">
-    <div class="modal-sheet">
+    <div class="modal-sheet modal-sheet-wide">
       <button class="modal-close" id="channels-modal-close" aria-label="Schließen">✕</button>
-      <h2 id="channels-modal-title" class="modal-heading">★ Deine Lieblingssender</h2>
-      <p class="modal-lead">Wähle die Sender, die in „Für dich“ und im Favoriten-Filter bevorzugt angezeigt werden.</p>
-      <div class="channels-grid" id="channels-manager-list"></div>
+      <h2 id="channels-modal-title" class="modal-heading">⚙ Sender verwalten</h2>
+      <p class="modal-lead">Blende unerwünschte Sender komplett aus oder füge sie wieder hinzu. Mit <strong>★</strong> markierst du deine Lieblingssender für „Für dich“.</p>
+      <div class="channels-quick-bar">
+        <button class="pill-btn" id="channels-enable-all" type="button">Alle aktivieren</button>
+        <button class="pill-btn" id="channels-main-only" type="button">Nur Hauptsender + Fußball</button>
+        <button class="pill-btn" id="channels-disable-all" type="button">Alle abwählen</button>
+      </div>
+      <div class="channels-manager-list" id="channels-manager-list"></div>
       <div class="modal-footer-actions">
-        <button class="btn btn-secondary" id="channels-reset-btn">Standard wiederherstellen</button>
-        <button class="btn btn-primary" id="channels-done-btn">Fertig</button>
+        <button class="btn btn-secondary" id="channels-reset-btn">Standard</button>
+        <button class="btn btn-primary" id="channels-done-btn">Übernehmen</button>
       </div>
     </div>
   </div>
