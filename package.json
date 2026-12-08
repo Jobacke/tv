@@ -1,6 +1,6 @@
 {
   "name": "personal-tv",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Personal-TV (Heute + 14 Tage) für Deutsches Free-TV, Sky Bundesliga, Champions League, Amazon Prime Fußball & Netflix",
   "scripts": {

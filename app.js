@@ -1,4 +1,4 @@
-const APP_VERSION = "v1.1.0";
+const APP_VERSION = "1.1.1";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -167,24 +167,16 @@ async function preloadAllDays() {
 }
 
 async function initData() {
-  const [metaRes, fbRes, nfRes, verRes] = await Promise.all([
-    fetch("./data/meta.json"),
-    fetch("./data/football.json"),
-    fetch("./data/netflix.json"),
-    fetch("./version.json").catch(() => null)
+  const [metaRes, fbRes, nfRes] = await Promise.all([
+    fetch(`./data/meta.json?t=${Date.now()}`, { cache: "no-cache" }),
+    fetch(`./data/football.json?t=${Date.now()}`, { cache: "no-cache" }),
+    fetch(`./data/netflix.json?t=${Date.now()}`, { cache: "no-cache" })
   ]);
 
   state.meta = await metaRes.json();
   const fbJson = await fbRes.json();
   state.football = fbJson.matches || [];
   state.netflix = await nfRes.json();
-
-  if (verRes && verRes.ok) {
-    const vj = await verRes.json();
-    const vText = `v${vj.version}`;
-    document.getElementById("header-version").textContent = vText;
-    document.getElementById("footer-version").textContent = vText;
-  }
 
   const allChannelIds = state.meta.channels.map((c) => c.id);
   if (!state.enabledChannels) {
@@ -1392,6 +1384,75 @@ function initEvents() {
   });
 }
 
+// Version Badge & Live Update Check (1:1 wie Freizeit-Board)
+function initVersionAndUpdateCheck() {
+  const badge = document.getElementById("header-version");
+  const footerVer = document.getElementById("footer-version");
+  const footerBtn = document.getElementById("footer-update-check");
+  if (badge) badge.textContent = `v${APP_VERSION}`;
+  if (footerVer) footerVer.textContent = `v${APP_VERSION}`;
+
+  async function applyUpdateAndReload() {
+    try {
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => {
+          if (r.waiting) r.waiting.postMessage("skipWaiting");
+          return r.update().catch(() => {});
+        }));
+      }
+    } catch {}
+    const u = new URL(window.location.href);
+    u.searchParams.set("_r", String(Date.now()));
+    window.location.replace(u.toString());
+  }
+
+  async function checkUpdate(manual = false) {
+    try {
+      const res = await fetch(`./version.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.version && data.version !== APP_VERSION) {
+        const banner = document.getElementById("update-banner");
+        const vEl = document.getElementById("update-version-text");
+        const nEl = document.getElementById("update-notes-text");
+        if (vEl) vEl.textContent = `v${data.version}`;
+        if (nEl) nEl.textContent = data.notes || "";
+        if (banner) {
+          banner.hidden = false;
+          banner.onclick = applyUpdateAndReload;
+        }
+        if (manual) {
+          showToast(`Neue Version v${data.version} gefunden – wird geladen…`);
+          setTimeout(applyUpdateAndReload, 450);
+        }
+      } else if (manual) {
+        showToast(`Personal-TV v${APP_VERSION} ist aktuell – Daten werden frisch geladen…`);
+        setTimeout(applyUpdateAndReload, 450);
+      }
+    } catch {
+      if (manual) showToast("Update-Prüfung gerade nicht möglich.");
+    }
+  }
+
+  const triggerCheck = () => checkUpdate(true);
+  badge?.addEventListener("click", triggerCheck);
+  badge?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); triggerCheck(); }
+  });
+  footerVer?.addEventListener("click", triggerCheck);
+  footerBtn?.addEventListener("click", triggerCheck);
+
+  checkUpdate(false);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) checkUpdate(false);
+  });
+}
+
 // Register Service Worker
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
@@ -1401,6 +1462,7 @@ if ("serviceWorker" in navigator) {
 
 initTheme();
 initEvents();
+initVersionAndUpdateCheck();
 initData().catch((err) => {
   document.getElementById("loading-state").innerHTML =
     `<p style="color:#f87171;">Fehler beim Laden der Programmdaten (${esc(err.message)}). Bitte Seite neu laden.</p>`;
