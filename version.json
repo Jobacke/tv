@@ -1,6 +1,6 @@
 {
-  "version": "1.4.3",
+  "version": "1.4.4",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Eigene Sender-Reihenfolge pro Gerät (per Drag & Drop oder ↑/↓) – 100 % lokal gespeichert"
+  "notes": "Block 'Rubriken' im TV-Tab auf allen Geräten entfernt – noch aufgeräumtere Programm-Ansicht"
 }

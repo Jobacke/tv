@@ -18,7 +18,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.4.3";
+const APP_VERSION = "1.4.4";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -1078,7 +1078,6 @@ function renderTvView() {
         <span class="section-sub">
           ${list.length} Sendungen
           ${state.tvChannels.length ? ` • ${state.tvChannels.length} Sender gewählt` : ` • ${activeChannelList.length} aktive Sender`}
-          ${state.tvGenres.length ? ` • ${state.tvGenres.length} Rubrik${state.tvGenres.length > 1 ? "en" : ""}` : ""}
         </span>
       </div>
       <div class="view-switch">
@@ -1106,19 +1105,7 @@ function renderTvView() {
         </div>
       </div>
 
-      <!-- Row 2: Rubriken (Mehrfachauswahl) -->
-      <div class="filter-row">
-        <span class="filter-row-label">Rubriken</span>
-        <div class="filter-pills">
-          <button class="pill-btn ${state.tvGenres.length === 0 ? "active" : ""}" data-genre-reset="1">Alle</button>
-          ${GENRE_OPTIONS.map((g) => {
-            const on = state.tvGenres.includes(g);
-            return `<button class="pill-btn ${on ? "active" : ""}" data-genre-toggle="${esc(g)}">${on ? "✓ " : ""}${esc(g)}</button>`;
-          }).join("")}
-        </div>
-      </div>
-
-      <!-- Row 3: Sender (Mehrfachauswahl + Sender verwalten) -->
+      <!-- Row 2: Sender (Mehrfachauswahl + Sender verwalten) -->
       <div class="filter-row">
         <span class="filter-row-label">Sender</span>
         <div class="filter-pills">
