@@ -1,4 +1,4 @@
-# Personal-TV (`v1.3.9`)
+# Personal-TV (`v1.3.10`)
 
 Dein persönliches **14-Tage TV-Programm** (heute + die kommenden 14 Tage) als schnelle, installierbare Web-App (PWA) für iPhone & Desktop.
 

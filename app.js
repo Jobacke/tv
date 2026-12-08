@@ -18,7 +18,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.3.9";
+const APP_VERSION = "1.3.10";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -182,6 +182,70 @@ function scheduleCloudPush(ts = Date.now()) {
   }, 750);
 }
 
+function countNetflixItems(profilesObj) {
+  if (!profilesObj || typeof profilesObj !== "object") return 0;
+  return Object.values(profilesObj).reduce((sum, p) => sum + ((p && Array.isArray(p.history)) ? p.history.length : 0), 0);
+}
+
+async function forcePullFromCloud() {
+  if (!isSyncConfigured()) {
+    showToast("Bitte zuerst Google Apps Script URL & Schlüssel eintragen.");
+    return;
+  }
+  cloudSyncStatus = "syncing";
+  updateSyncUi();
+  try {
+    const res = await pullCloudState();
+    if (!res || !res.ok) {
+      cloudSyncStatus = "error";
+      updateSyncUi();
+      showToast(`Cloud-Abruf fehlgeschlagen (${res?.error || res?.reason || "Netzwerk"})`);
+      return;
+    }
+    const remoteProfiles = res.state?.netflixProfiles;
+    const total = countNetflixItems(remoteProfiles);
+    const profCount = remoteProfiles ? Object.keys(remoteProfiles).length : 0;
+    if (remoteProfiles && profCount > 0) {
+      applySyncPayload(res.state, Number(res.updatedAt || Date.now()));
+      cloudSyncStatus = "synced";
+      showToast(`⬇ Geladen: ${profCount} Profil${profCount > 1 ? "e" : ""} (${total} Titel) aus der Cloud!`);
+    } else {
+      cloudSyncStatus = "synced";
+      showToast("In der Cloud liegen noch keine Netflix-Profile – bitte erst am Mac auf „⬆ In Cloud senden“ klicken.");
+    }
+  } catch (err) {
+    cloudSyncStatus = "error";
+    showToast(`Cloud-Abruf Fehler: ${err?.message || "Netzwerk"}`);
+  }
+  updateSyncUi();
+}
+
+async function forcePushToCloud() {
+  if (!isSyncConfigured()) {
+    showToast("Bitte zuerst Google Apps Script URL & Schlüssel eintragen.");
+    return;
+  }
+  cloudSyncStatus = "syncing";
+  updateSyncUi();
+  try {
+    const now = Date.now();
+    const res = await pushCloudState(getSyncPayload(), now);
+    if (res && res.ok) {
+      cloudSyncStatus = "synced";
+      const total = countNetflixItems(state.netflixProfiles);
+      const profCount = Object.keys(state.netflixProfiles).length;
+      showToast(`⬆ Gesichert: ${profCount} Profil${profCount > 1 ? "e" : ""} (${total} Titel) in Google Drive!`);
+    } else {
+      cloudSyncStatus = "error";
+      showToast(`Upload fehlgeschlagen (${res?.error || res?.reason || "Netzwerk"})`);
+    }
+  } catch (err) {
+    cloudSyncStatus = "error";
+    showToast(`Upload Fehler: ${err?.message || "Netzwerk"}`);
+  }
+  updateSyncUi();
+}
+
 async function syncWithCloud(manual = false) {
   if (!isSyncConfigured()) {
     cloudSyncStatus = "local";
@@ -210,19 +274,29 @@ async function syncWithCloud(manual = false) {
     }
     const cloudTs = Number(res.updatedAt || 0);
     const localTs = getLocalSyncTs();
+    const cloudTotal = countNetflixItems(res.state?.netflixProfiles);
+    const localTotal = countNetflixItems(state.netflixProfiles);
+    const cloudProfCount = res.state?.netflixProfiles ? Object.keys(res.state.netflixProfiles).length : 0;
+    const localProfCount = Object.keys(state.netflixProfiles).length;
 
-    if (cloudTs > localTs && res.state) {
-      applySyncPayload(res.state, cloudTs);
+    // Schutzregel: Ein leeres Gerät darf niemals eine gefüllte Cloud überschreiben!
+    const shouldPull =
+      (cloudTotal > 0 && localTotal === 0) ||
+      (cloudProfCount > localProfCount && cloudTotal >= localTotal) ||
+      (cloudTs > localTs && cloudTotal > 0);
+
+    if (shouldPull && res.state) {
+      applySyncPayload(res.state, cloudTs || Date.now());
       cloudSyncStatus = "synced";
-      if (manual) showToast("☁️ Neueste Daten aus der Cloud geladen!");
-    } else if (localTs > cloudTs || (cloudTs === 0 && localTs >= 0)) {
+      if (manual) showToast(`☁️ ${cloudProfCount} Profile (${cloudTotal} Titel) aus der Cloud geladen!`);
+    } else if (localTotal > 0 && (localTs > cloudTs || cloudTotal === 0)) {
       const pushTs = localTs || Date.now();
       const pushRes = await pushCloudState(getSyncPayload(), pushTs);
       cloudSyncStatus = pushRes && pushRes.ok ? "synced" : "error";
-      if (manual) showToast(pushRes?.ok ? "☁️ Lokale Daten in die Cloud gesichert!" : "Cloud-Upload fehlgeschlagen.");
+      if (manual) showToast(pushRes?.ok ? `☁️ ${localProfCount} Profile (${localTotal} Titel) in die Cloud gesichert!` : "Cloud-Upload fehlgeschlagen.");
     } else {
       cloudSyncStatus = "synced";
-      if (manual) showToast("☁️ Mac & iPhone sind bereits synchron!");
+      if (manual) showToast("☁️ Alle Profile sind aktuell!");
     }
   } catch (err) {
     cloudSyncStatus = "error";
@@ -2255,6 +2329,16 @@ function initSyncModal() {
 
   document.getElementById("sync-now-btn")?.addEventListener("click", async () => {
     await syncWithCloud(true);
+    refreshSyncSettingsPane();
+  });
+
+  document.getElementById("sync-pull-btn")?.addEventListener("click", async () => {
+    await forcePullFromCloud();
+    refreshSyncSettingsPane();
+  });
+
+  document.getElementById("sync-push-btn")?.addEventListener("click", async () => {
+    await forcePushToCloud();
     refreshSyncSettingsPane();
   });
 
