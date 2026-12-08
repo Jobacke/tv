@@ -18,7 +18,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.4.8";
+const APP_VERSION = "1.5.0";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -613,48 +613,162 @@ function getAllRadarHits() {
   return hits.sort((a, b) => a.start.localeCompare(b.start));
 }
 
-// Date Strip
-function renderDateStrip() {
-  const wrap = document.getElementById("date-strip");
-  if (!state.meta) return;
+async function selectDateAndRender(dateStr) {
+  state.selectedDate = dateStr;
+  const todayStr = getBerlinDateOffset(0);
+  if (state.selectedDate !== todayStr && state.tvTimeMode === "now") {
+    state.tvTimeMode = "primetime";
+  } else if (state.selectedDate === todayStr && state.tvTimeMode === "primetime") {
+    state.tvTimeMode = "now";
+  }
+  await loadDay(state.selectedDate);
+  renderDateStrip();
+  renderActiveView();
+}
 
+function openCalendarModal() {
+  const modal = document.getElementById("calendar-modal");
+  const body = document.getElementById("calendar-modal-body");
+  const visible = getVisibleDates();
+  if (!visible.length || !modal || !body) return;
+
+  const visibleMap = new Map(visible.map((d) => [d.date, d]));
+  const todayStr = getBerlinDateOffset(0);
+  const tomorrowStr = getBerlinDateOffset(1);
   const primeDates = new Set(state.football.filter((m) => m.isPrimeExclusive).map((m) => m.date));
   const radarDates = new Set();
   if (state.allDaysLoaded) {
     for (const hit of getAllRadarHits()) radarDates.add(hit.date);
   }
 
-  wrap.innerHTML = getVisibleDates().map((d) => {
-    const { top, num } = formatDayLabel(d.date);
-    const active = d.date === state.selectedDate ? "active" : "";
-    const dots = [
-      d.footballCount > 0 ? `<span class="day-dot fb" title="${d.footballCount} Fußballspiele"></span>` : "",
-      primeDates.has(d.date) ? `<span class="day-dot prime" title="Amazon Prime Fußball-Topspiel"></span>` : "",
-      radarDates.has(d.date) ? `<span class="day-dot radar" title="Radar-Treffer"></span>` : ""
-    ].join("");
-    return `
-      <button class="day-pill ${active}" data-date="${d.date}" role="tab" aria-selected="${d.date === state.selectedDate}">
-        <span class="day-top">${top}</span>
-        <span class="day-num">${num}</span>
-        <span class="day-dots">${dots}</span>
-      </button>
-    `;
-  }).join("");
+  // Find next Saturday in visible range for quick jump
+  const weekendDate = visible.find((d) => {
+    const [y, m, day] = d.date.split("-").map(Number);
+    return new Date(y, m - 1, day).getDay() === 6;
+  })?.date;
 
-  wrap.querySelectorAll(".day-pill").forEach((btn) => {
+  // Group all calendar weeks covering first..last visible date by month
+  const [sy, sm, sd] = visible[0].date.split("-").map(Number);
+  const [ey, em, ed] = visible[visible.length - 1].date.split("-").map(Number);
+  const startDt = new Date(sy, sm - 1, sd);
+  const endDt = new Date(ey, em - 1, ed);
+
+  // Build month blocks covering startDt..endDt
+  const months = [];
+  let curY = startDt.getFullYear();
+  let curM = startDt.getMonth();
+  while (curY < endDt.getFullYear() || (curY === endDt.getFullYear() && curM <= endDt.getMonth())) {
+    const firstOfMonth = new Date(curY, curM, 1);
+    const daysInMonth = new Date(curY, curM + 1, 0).getDate();
+    const monthLabel = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric" }).format(firstOfMonth);
+
+    // Only show weeks that contain at least one visible date (keeps popup super crisp!)
+    const monthDates = [];
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = `${curY}-${String(curM + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      monthDates.push({ day, iso, dow: (new Date(curY, curM, day).getDay() + 6) % 7 }); // 0=Mo .. 6=So
+    }
+    const firstVisIdx = monthDates.findIndex((x) => visibleMap.has(x.iso));
+    const lastVisIdx = monthDates.findLastIndex((x) => visibleMap.has(x.iso));
+    if (firstVisIdx >= 0) {
+      const startWeekIdx = Math.max(0, firstVisIdx - monthDates[firstVisIdx].dow);
+      const endWeekIdx = Math.min(monthDates.length - 1, lastVisIdx + (6 - monthDates[lastVisIdx].dow));
+      const slice = monthDates.slice(startWeekIdx, endWeekIdx + 1);
+      const leadingBlanks = slice[0].dow;
+      months.push({ monthLabel, slice, leadingBlanks });
+    }
+    curM++;
+    if (curM > 11) { curM = 0; curY++; }
+  }
+
+  body.innerHTML = `
+    <div class="cal-quick-row">
+      <button type="button" class="pill-btn ${state.selectedDate === todayStr ? "active" : ""}" data-cal-pick="${todayStr}">Heute</button>
+      ${visibleMap.has(tomorrowStr) ? `<button type="button" class="pill-btn ${state.selectedDate === tomorrowStr ? "active" : ""}" data-cal-pick="${tomorrowStr}">Morgen</button>` : ""}
+      ${weekendDate ? `<button type="button" class="pill-btn ${state.selectedDate === weekendDate ? "active" : ""}" data-cal-pick="${weekendDate}">Wochenende</button>` : ""}
+    </div>
+
+    ${months.map((mo) => `
+      <div class="cal-month-title">${esc(mo.monthLabel)}</div>
+      <div class="cal-weekdays">
+        <span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span>
+      </div>
+      <div class="cal-grid">
+        ${Array.from({ length: mo.leadingBlanks }).map(() => `<span class="cal-cell-empty"></span>`).join("")}
+        ${mo.slice.map((cell) => {
+          const info = visibleMap.get(cell.iso);
+          const isSel = cell.iso === state.selectedDate;
+          const isToday = cell.iso === todayStr;
+          const dots = info ? [
+            info.footballCount > 0 ? `<span class="day-dot fb"></span>` : "",
+            primeDates.has(cell.iso) ? `<span class="day-dot prime"></span>` : "",
+            radarDates.has(cell.iso) ? `<span class="day-dot radar"></span>` : ""
+          ].join("") : "";
+          return `
+            <button type="button" class="cal-cell ${isSel ? "active" : ""} ${isToday ? "is-today" : ""}"
+                    ${info ? `data-cal-pick="${cell.iso}"` : "disabled"}>
+              <span>${cell.day}</span>
+              <span class="day-dots">${dots}</span>
+            </button>
+          `;
+        }).join("")}
+      </div>
+    `).join("")}
+
+    <div class="cal-legend">
+      <span><i class="day-dot fb"></i> Fußball</span>
+      <span><i class="day-dot prime"></i> Prime Topspiel</span>
+      <span><i class="day-dot radar"></i> Radar-Treffer</span>
+    </div>
+  `;
+
+  body.querySelectorAll("[data-cal-pick]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      state.selectedDate = btn.dataset.date;
-      const todayStr = getBerlinDateOffset(0);
-      if (state.selectedDate !== todayStr && state.tvTimeMode === "now") {
-        state.tvTimeMode = "primetime";
-      } else if (state.selectedDate === todayStr && state.tvTimeMode === "primetime") {
-        state.tvTimeMode = "now";
-      }
-      await loadDay(state.selectedDate);
-      renderDateStrip();
-      renderActiveView();
+      modal.classList.add("hidden");
+      await selectDateAndRender(btn.dataset.calPick);
     });
   });
+
+  modal.classList.remove("hidden");
+}
+
+// Compact Date Bar + Calendar Picker Trigger
+function renderDateStrip() {
+  const wrap = document.getElementById("date-strip");
+  if (!state.meta || !wrap) return;
+
+  const visible = getVisibleDates();
+  const idx = visible.findIndex((d) => d.date === state.selectedDate);
+  const cur = visible[idx] || visible[0];
+  if (!cur) return;
+
+  const todayStr = getBerlinDateOffset(0);
+  const lbl = formatDayLabel(cur.date);
+  const fullShort = cur.date === todayStr
+    ? `Heute • ${lbl.num}`
+    : cur.date === getBerlinDateOffset(1)
+      ? `Morgen • ${lbl.num}`
+      : `${lbl.top}, ${lbl.num}`;
+
+  const prevDate = idx > 0 ? visible[idx - 1].date : "";
+  const nextDate = idx >= 0 && idx < visible.length - 1 ? visible[idx + 1].date : "";
+
+  wrap.innerHTML = `
+    <div class="date-nav-group">
+      <button type="button" class="date-arrow-btn" id="date-prev-btn" ${!prevDate ? "disabled" : ""} aria-label="Vorheriger Tag">‹</button>
+      <button type="button" class="date-picker-trigger" id="open-calendar-btn" aria-label="Kalender öffnen">
+        <span>📅 ${esc(fullShort)}</span>
+        <span style="opacity:0.75;">▾</span>
+      </button>
+      <button type="button" class="date-arrow-btn" id="date-next-btn" ${!nextDate ? "disabled" : ""} aria-label="Nächster Tag">›</button>
+    </div>
+    ${cur.date !== todayStr ? `<button type="button" class="pill-btn" id="date-today-btn">Heute</button>` : ""}
+  `;
+
+  document.getElementById("open-calendar-btn")?.addEventListener("click", openCalendarModal);
+  document.getElementById("date-prev-btn")?.addEventListener("click", () => prevDate && selectDateAndRender(prevDate));
+  document.getElementById("date-next-btn")?.addEventListener("click", () => nextDate && selectDateAndRender(nextDate));
+  document.getElementById("date-today-btn")?.addEventListener("click", () => selectDateAndRender(todayStr));
 }
 
 // Program Card Renderer
@@ -2294,10 +2408,17 @@ function initEvents() {
     if (e.target === chModal) closeCh();
   });
 
+  const calModal = document.getElementById("calendar-modal");
+  document.getElementById("calendar-modal-close")?.addEventListener("click", () => calModal?.classList.add("hidden"));
+  calModal?.addEventListener("click", (e) => {
+    if (e.target === calModal) calModal.classList.add("hidden");
+  });
+
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       detailModal.classList.add("hidden");
       chModal.classList.add("hidden");
+      calModal?.classList.add("hidden");
     }
   });
 }

@@ -1,6 +1,6 @@
 {
-  "version": "1.4.8",
+  "version": "1.5.0",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Vergangene Tage (gestern) werden im Kalender-Strip, Radar und in der Suche automatisch ausgeblendet"
+  "notes": "Kompaktes Wochen-/Monatskalender-Menü (Mo–So) statt langer Tagesliste – inkl. ‹ / › Tageswechsel & Schnell-Sprung"
 }
