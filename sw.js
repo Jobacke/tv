@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-tv-v1.5.6";
+const CACHE_NAME = "personal-tv-v1.5.7";
 const APP_SHELL = [
   "./",
   "./index.html",

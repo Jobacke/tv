@@ -1,6 +1,6 @@
 {
-  "version": "1.5.6",
+  "version": "1.5.7",
   "buildDate": "2026-12-08",
   "name": "Personal-TV",
-  "notes": "Netflix-Vorschläge: ruhige Kacheln ohne Buttons (Aktionen erscheinen erst beim Antippen im Detail-Fenster) + chronologisch sortiert (Älteste zuerst)"
+  "notes": "Netflix Top 10 DE: schlanke, moderne Chart-Zeilen (Filme & Serien nebeneinander am Desktop) statt wuchtiger Kacheln"
 }

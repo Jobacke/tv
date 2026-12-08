@@ -19,7 +19,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.5.6";
+const APP_VERSION = "1.5.7";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -939,27 +939,24 @@ function renderNetflixCard(item) {
   const histMatch = getNfHistoryStatus(item.title);
   const statusTag = histMatch
     ? (histMatch.status === "watching"
-      ? `<span class="watching-badge">▶ Am Schauen</span>`
-      : `<span class="seen-badge">✓ Gesehen</span>`)
+      ? `<span class="watching-badge">▶</span>`
+      : `<span class="seen-badge">✓</span>`)
     : "";
   return `
-    <article class="netflix-card" data-netflix-id="${esc(item.id)}">
+    <div class="netflix-card" data-netflix-id="${esc(item.id)}">
       <div class="nf-rank">#${item.rank}</div>
       <div class="nf-body">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:2px;">
-          <span class="section-sub" style="color:#f87171;font-weight:700;">NETFLIX DE • ${esc(item.type.toUpperCase())}</span>
-          ${statusTag}
+        <div class="nf-title-wrap">
+          <div class="nf-title">${esc(item.title)}</div>
+          <div class="nf-sub">${esc(item.subtitle)}</div>
         </div>
-        <h3 class="nf-title">${esc(item.title)}</h3>
-        <p class="nf-sub">${esc(item.subtitle)}</p>
-        <div class="card-mini-actions">
-          <button class="mini-btn ${saved ? "saved" : ""}" data-save-netflix="${esc(item.id)}">
-            ${saved ? "★ Gemerkt" : "☆ Merken"}
-          </button>
-          <a class="mini-btn" href="${esc(item.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Auf Netflix ↗</a>
+        <div class="nf-row-badges">
+          ${statusTag}
+          ${saved ? `<span style="color:var(--accent);font-size:0.85rem;">★</span>` : ""}
+          <span style="color:var(--text-dim);font-size:0.85rem;">›</span>
         </div>
       </div>
-    </article>
+    </div>
   `;
 }
 
@@ -1542,23 +1539,25 @@ function renderNetflixView() {
         </div>
       </div>
 
-      ${(state.netflixFilter === "all" || state.netflixFilter === "films") ? `
-        <section class="section-block">
-          <h3 class="section-title" style="margin-bottom:12px;">🍿 Top 10 Filme in Deutschland</h3>
-          ${films.length
-            ? `<div class="netflix-grid">${films.map(renderNetflixCard).join("")}</div>`
-            : `<div class="empty-state">Noch keine Netflix-Film-Daten vorhanden.</div>`}
-        </section>
-      ` : ""}
+      <div class="netflix-charts-cols">
+        ${(state.netflixFilter === "all" || state.netflixFilter === "films") ? `
+          <section class="section-block">
+            <h3 class="section-title" style="margin-bottom:10px;">🍿 Top 10 Filme</h3>
+            ${films.length
+              ? `<div class="netflix-grid">${films.map(renderNetflixCard).join("")}</div>`
+              : `<div class="empty-state">Noch keine Netflix-Film-Daten vorhanden.</div>`}
+          </section>
+        ` : ""}
 
-      ${(state.netflixFilter === "all" || state.netflixFilter === "series") ? `
-        <section class="section-block">
-          <h3 class="section-title" style="margin-bottom:12px;">📺 Top 10 Serien in Deutschland</h3>
-          ${series.length
-            ? `<div class="netflix-grid">${series.map(renderNetflixCard).join("")}</div>`
-            : `<div class="empty-state">Noch keine Netflix-Serien-Daten vorhanden.</div>`}
-        </section>
-      ` : ""}
+        ${(state.netflixFilter === "all" || state.netflixFilter === "series") ? `
+          <section class="section-block">
+            <h3 class="section-title" style="margin-bottom:10px;">📺 Top 10 Serien</h3>
+            ${series.length
+              ? `<div class="netflix-grid">${series.map(renderNetflixCard).join("")}</div>`
+              : `<div class="empty-state">Noch keine Netflix-Serien-Daten vorhanden.</div>`}
+          </section>
+        ` : ""}
+      </div>
     ` : ""}
   `;
 }
