@@ -1270,6 +1270,163 @@ html, body {
   min-width: 190px;
 }
 
+/* Header Cloud-Sync Pill */
+.sync-pill {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+
+.sync-pill:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-strong);
+}
+
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+
+.sync-pill.synced .sync-dot { background: var(--green); box-shadow: 0 0 8px rgba(16, 185, 129, 0.7); }
+.sync-pill.syncing .sync-dot { background: var(--accent); animation: pulse 1s infinite; }
+.sync-pill.error .sync-dot { background: var(--live); }
+
+/* 10-Second Refresh Dropzone */
+.nf-dropzone {
+  border: 1.5px dashed rgba(229, 9, 20, 0.55);
+  background: rgba(229, 9, 20, 0.06);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  transition: all 0.16s;
+}
+
+.nf-dropzone.drag-over {
+  border-color: var(--accent);
+  background: rgba(245, 158, 11, 0.14);
+  transform: scale(1.01);
+}
+
+.nf-dropzone-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.nf-dropzone-title {
+  font-weight: 750;
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.nf-dropzone-sub {
+  font-size: 0.79rem;
+  color: var(--text-muted);
+}
+
+/* Sync Modal Elements */
+.sync-status-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 0.84rem;
+  margin-bottom: 16px;
+  color: var(--text);
+}
+
+.sync-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.sync-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+
+.sync-field input {
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 9px 12px;
+  color: var(--text);
+  font-size: 0.86rem;
+  outline: none;
+}
+
+.sync-field input:focus {
+  border-color: var(--accent);
+}
+
+.sync-pairing-box {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(0, 130, 243, 0.1));
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 16px;
+}
+
+.sync-setup-details {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  font-size: 0.83rem;
+}
+
+.sync-setup-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.sync-steps {
+  margin: 10px 0 12px;
+  padding-left: 18px;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sync-steps a { color: var(--accent); }
+
+.sync-backup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
 /* Buttons */
 .btn {
   border: none;

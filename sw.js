@@ -1,10 +1,11 @@
-const CACHE_NAME = "personal-tv-v1.2.0";
+const CACHE_NAME = "personal-tv-v1.3.0";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./netflix-engine.js",
+  "./cloud-sync.js",
   "./manifest.json",
   "./version.json",
   "./apple-touch-icon.png",

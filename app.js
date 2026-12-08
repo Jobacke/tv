@@ -2,9 +2,22 @@ import {
   parseNetflixCsv,
   generateRecommendations,
   getDemoNetflixHistory
-} from "./netflix-engine.js?v=1.2.0";
+} from "./netflix-engine.js?v=1.3.0";
+import {
+  APPS_SCRIPT_SNIPPET,
+  loadSyncConfig,
+  saveSyncConfig,
+  getLocalSyncTs,
+  setLocalSyncTs,
+  isSyncConfigured,
+  generateSyncSecret,
+  buildPairingLink,
+  consumePairingLinkFromUrl,
+  pullCloudState,
+  pushCloudState
+} from "./cloud-sync.js?v=1.3.0";
 
-const APP_VERSION = "1.2.0";
+const APP_VERSION = "1.3.0";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -63,8 +76,158 @@ function loadJson(key, fallback) {
   }
 }
 
+const SYNCED_KEYS = new Set([
+  STORAGE_KEYS.watchlist,
+  STORAGE_KEYS.radar,
+  STORAGE_KEYS.favorites,
+  STORAGE_KEYS.enabledChannels,
+  STORAGE_KEYS.netflixProfiles
+]);
+
+let cloudSyncStatus = isSyncConfigured() ? "idle" : "local"; // 'local' | 'idle' | 'syncing' | 'synced' | 'error'
+let cloudSyncBusy = false;
+let cloudPushTimer = null;
+let suppressCloudPush = false;
+
 function saveJson(key, val) {
   localStorage.setItem(key, JSON.stringify(val));
+  if (!suppressCloudPush && SYNCED_KEYS.has(key)) {
+    const now = Date.now();
+    setLocalSyncTs(now);
+    scheduleCloudPush(now);
+  }
+}
+
+function getSyncPayload() {
+  return {
+    watchlist: state.watchlist,
+    radarTerms: state.radarTerms,
+    favoriteChannels: state.favoriteChannels,
+    enabledChannels: state.enabledChannels,
+    netflixProfiles: state.netflixProfiles,
+    netflixActiveProfile: state.netflixActiveProfile
+  };
+}
+
+function applySyncPayload(remote, ts) {
+  if (!remote || typeof remote !== "object") return;
+  suppressCloudPush = true;
+  try {
+    if (Array.isArray(remote.watchlist)) {
+      state.watchlist = remote.watchlist;
+      localStorage.setItem(STORAGE_KEYS.watchlist, JSON.stringify(state.watchlist));
+    }
+    if (Array.isArray(remote.radarTerms)) {
+      state.radarTerms = remote.radarTerms;
+      localStorage.setItem(STORAGE_KEYS.radar, JSON.stringify(state.radarTerms));
+    }
+    if (Array.isArray(remote.favoriteChannels)) {
+      state.favoriteChannels = remote.favoriteChannels;
+      localStorage.setItem(STORAGE_KEYS.favorites, JSON.stringify(state.favoriteChannels));
+    }
+    if (Array.isArray(remote.enabledChannels)) {
+      state.enabledChannels = remote.enabledChannels;
+      localStorage.setItem(STORAGE_KEYS.enabledChannels, JSON.stringify(state.enabledChannels));
+    }
+    if (remote.netflixProfiles && typeof remote.netflixProfiles === "object") {
+      state.netflixProfiles = remote.netflixProfiles;
+      localStorage.setItem(STORAGE_KEYS.netflixProfiles, JSON.stringify(state.netflixProfiles));
+    }
+    if (remote.netflixActiveProfile && state.netflixProfiles[remote.netflixActiveProfile]) {
+      state.netflixActiveProfile = remote.netflixActiveProfile;
+      localStorage.setItem(STORAGE_KEYS.netflixActiveProfile, state.netflixActiveProfile);
+    }
+    if (ts) setLocalSyncTs(ts);
+  } finally {
+    suppressCloudPush = false;
+  }
+  updateWatchlistCounters();
+  renderDateStrip();
+  renderActiveView();
+}
+
+function updateSyncUi() {
+  const pill = document.getElementById("open-sync-btn");
+  const label = document.getElementById("sync-status-label");
+  if (!pill || !label) return;
+  pill.classList.remove("synced", "syncing", "error");
+  if (!isSyncConfigured()) {
+    label.textContent = "☁️ Sync";
+    return;
+  }
+  if (cloudSyncStatus === "syncing") {
+    pill.classList.add("syncing");
+    label.textContent = "Sync…";
+  } else if (cloudSyncStatus === "synced") {
+    pill.classList.add("synced");
+    label.textContent = "☁️ Aktiv";
+  } else if (cloudSyncStatus === "error") {
+    pill.classList.add("error");
+    label.textContent = "☁️ Fehler";
+  } else {
+    pill.classList.add("synced");
+    label.textContent = "☁️ Bereit";
+  }
+}
+
+function scheduleCloudPush(ts = Date.now()) {
+  if (!isSyncConfigured()) return;
+  clearTimeout(cloudPushTimer);
+  cloudPushTimer = setTimeout(async () => {
+    cloudSyncStatus = "syncing";
+    updateSyncUi();
+    try {
+      const res = await pushCloudState(getSyncPayload(), ts);
+      cloudSyncStatus = res && res.ok ? "synced" : "error";
+    } catch {
+      cloudSyncStatus = "error";
+    }
+    updateSyncUi();
+  }, 750);
+}
+
+async function syncWithCloud(manual = false) {
+  if (!isSyncConfigured()) {
+    cloudSyncStatus = "local";
+    updateSyncUi();
+    if (manual) showToast("Bitte zuerst Google Apps Script URL & Schlüssel eintragen.");
+    return;
+  }
+  if (cloudSyncBusy) return;
+  cloudSyncBusy = true;
+  cloudSyncStatus = "syncing";
+  updateSyncUi();
+  try {
+    const res = await pullCloudState();
+    if (!res || !res.ok) {
+      cloudSyncStatus = "error";
+      updateSyncUi();
+      if (manual) showToast(`Cloud-Sync fehlgeschlagen (${res?.error || res?.reason || "Netzwerk"})`);
+      return;
+    }
+    const cloudTs = Number(res.updatedAt || 0);
+    const localTs = getLocalSyncTs();
+
+    if (cloudTs > localTs && res.state) {
+      applySyncPayload(res.state, cloudTs);
+      cloudSyncStatus = "synced";
+      if (manual) showToast("☁️ Neueste Daten aus der Cloud geladen!");
+    } else if (localTs > cloudTs || (cloudTs === 0 && localTs >= 0)) {
+      const pushTs = localTs || Date.now();
+      const pushRes = await pushCloudState(getSyncPayload(), pushTs);
+      cloudSyncStatus = pushRes && pushRes.ok ? "synced" : "error";
+      if (manual) showToast(pushRes?.ok ? "☁️ Lokale Daten in die Cloud gesichert!" : "Cloud-Upload fehlgeschlagen.");
+    } else {
+      cloudSyncStatus = "synced";
+      if (manual) showToast("☁️ Mac & iPhone sind bereits synchron!");
+    }
+  } catch {
+    cloudSyncStatus = "error";
+    if (manual) showToast("Cloud-Sync gerade nicht erreichbar.");
+  } finally {
+    cloudSyncBusy = false;
+    updateSyncUi();
+  }
 }
 
 function esc(str = "") {
@@ -962,16 +1125,22 @@ function renderNetflixView() {
         </div>
       </div>
 
-      <div class="nf-import-actions">
-        <a class="btn btn-secondary" href="https://www.netflix.com/viewingactivity" target="_blank" rel="noopener">
-          1. Netflix-Verlauf öffnen &amp; CSV laden ↗
-        </a>
-        <label class="btn btn-primary" style="cursor:pointer;">
-          2. NetflixViewingHistory.csv importieren
-          <input type="file" id="nf-csv-input" accept=".csv,text/csv" style="display:none;" />
-        </label>
-        ${history.length === 0 ? `<button type="button" class="btn btn-secondary" id="nf-load-demo-btn">✨ Beispieldaten testen</button>` : ""}
-        ${history.length > 0 ? `<button type="button" class="mini-btn" id="nf-clear-history-btn" title="Verlauf dieses Profils zurücksetzen">Verlauf leeren</button>` : ""}
+      <div class="nf-dropzone" id="nf-dropzone">
+        <div class="nf-dropzone-text">
+          <span class="nf-dropzone-title">⚡ 10-Sekunden-Refresh am Mac (für „${esc(prof.name)}“)</span>
+          <span class="nf-dropzone-sub">1. Verlauf bei Netflix laden → 2. <code>NetflixViewingHistory.csv</code> einfach hier hineinziehen (oder auswählen). ${isSyncConfigured() ? "☁️ Wird sofort aufs iPhone synchronisiert!" : "Tipp: Oben über ☁️ Sync automatisch aufs iPhone spiegeln."}</span>
+        </div>
+        <div class="nf-import-actions">
+          <a class="btn btn-secondary" href="https://www.netflix.com/viewingactivity" target="_blank" rel="noopener">
+            1. Netflix-Verlauf öffnen ↗
+          </a>
+          <label class="btn btn-primary" style="cursor:pointer;">
+            2. CSV auswählen / droppen
+            <input type="file" id="nf-csv-input" accept=".csv,text/csv" style="display:none;" />
+          </label>
+          ${history.length === 0 ? `<button type="button" class="btn btn-secondary" id="nf-load-demo-btn">✨ Demo</button>` : ""}
+          ${history.length > 0 ? `<button type="button" class="mini-btn" id="nf-clear-history-btn" title="Verlauf dieses Profils zurücksetzen">Leeren</button>` : ""}
+        </div>
       </div>
 
       <div class="nf-dna-bar">
@@ -1489,8 +1658,7 @@ function bindViewEvents() {
     showToast(`Profil „${clean}“ angelegt`);
   });
 
-  root.querySelector("#nf-csv-input")?.addEventListener("change", async (e) => {
-    const file = e.target.files?.[0];
+  async function handleNetflixCsvFile(file) {
     if (!file) return;
     try {
       const text = await file.text();
@@ -1500,23 +1668,57 @@ function bindViewEvents() {
         return;
       }
       const prof = getActiveNfProfile();
-      // Preserve existing user ratings & manual status overrides
       const prevMap = new Map((prof.history || []).map((h) => [h.title.toLowerCase(), h]));
+      let addedCount = 0;
       prof.history = parsed.map((item) => {
         const prev = prevMap.get(item.title.toLowerCase());
         if (prev) {
-          return { ...item, rating: prev.rating || 0, status: prev.status || item.status };
+          return {
+            ...item,
+            rating: prev.rating || 0,
+            status: prev.status === "completed" && item.episodesWatched <= prev.episodesWatched
+              ? "completed"
+              : (prev.status === "watching" ? "watching" : item.status)
+          };
         }
+        addedCount++;
         return item;
       });
-      prof.importedAt = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date());
+      prof.importedAt = new Intl.DateTimeFormat("de-DE", {
+        day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+      }).format(new Date());
       saveNfProfiles();
       renderActiveView();
-      showToast(`✓ ${parsed.length} Filme & Serien für „${prof.name}“ importiert!`);
+      const syncHint = isSyncConfigured() ? " • ☁️ Sync aufs iPhone läuft" : "";
+      showToast(`⚡ 10s-Refresh: +${addedCount} neu (${parsed.length} gesamt) für „${prof.name}“${syncHint}`);
     } catch {
       showToast("CSV konnte nicht gelesen werden.");
     }
+  }
+
+  root.querySelector("#nf-csv-input")?.addEventListener("change", (e) => {
+    handleNetflixCsvFile(e.target.files?.[0]);
   });
+
+  const dropzone = root.querySelector("#nf-dropzone");
+  if (dropzone) {
+    ["dragenter", "dragover"].forEach((ev) => {
+      dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("drag-over");
+      });
+    });
+    ["dragleave", "drop"].forEach((ev) => {
+      dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("drag-over");
+      });
+    });
+    dropzone.addEventListener("drop", (e) => {
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handleNetflixCsvFile(file);
+    });
+  }
 
   root.querySelector("#nf-load-demo-btn")?.addEventListener("click", () => {
     const prof = getActiveNfProfile();
@@ -1927,10 +2129,136 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+function openSyncModal() {
+  const modal = document.getElementById("sync-modal");
+  const cfg = loadSyncConfig();
+  const urlInput = document.getElementById("sync-url-input");
+  const keyInput = document.getElementById("sync-key-input");
+  const statusBox = document.getElementById("sync-modal-status");
+  const pairingBox = document.getElementById("sync-pairing-box");
+
+  urlInput.value = cfg.url || "";
+  keyInput.value = cfg.key || "";
+
+  const configured = isSyncConfigured();
+  const ts = getLocalSyncTs();
+  const tsText = ts ? new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(ts)) : "noch nie";
+  statusBox.innerHTML = configured
+    ? `✅ <strong>Cloud-Sync aktiv</strong> • Letzter Stand: ${tsText} Uhr • Alle Änderungen (Netflix-Profile, Merkliste, Radar, Sender) werden automatisch zwischen Mac &amp; iPhone abgeglichen.`
+    : `ℹ️ <strong>Noch lokal:</strong> Trage einmalig deine Google Apps Script Web-App-URL &amp; deinen Schlüssel ein – danach genügt auf Mac &amp; iPhone einfach der Aufruf von <code>tv.vjbackhaus.de</code>.`;
+
+  pairingBox.classList.toggle("hidden", !configured);
+  modal.classList.remove("hidden");
+}
+
+function initSyncModal() {
+  const modal = document.getElementById("sync-modal");
+  document.getElementById("open-sync-btn")?.addEventListener("click", openSyncModal);
+  document.getElementById("sync-modal-close")?.addEventListener("click", () => modal.classList.add("hidden"));
+  modal?.addEventListener("click", (e) => {
+    if (e.target === modal) modal.classList.add("hidden");
+  });
+
+  document.getElementById("sync-gen-key-btn")?.addEventListener("click", () => {
+    document.getElementById("sync-key-input").value = generateSyncSecret();
+  });
+
+  document.getElementById("sync-config-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const url = document.getElementById("sync-url-input").value.trim();
+    const key = document.getElementById("sync-key-input").value.trim();
+    if (!url.startsWith("https://") || key.length < 6) {
+      showToast("Bitte gültige https://-URL und mind. 6 Zeichen Schlüssel eingeben.");
+      return;
+    }
+    saveSyncConfig({ url, key });
+    await syncWithCloud(true);
+    openSyncModal();
+  });
+
+  document.getElementById("sync-now-btn")?.addEventListener("click", async () => {
+    await syncWithCloud(true);
+    openSyncModal();
+  });
+
+  document.getElementById("sync-copy-link-btn")?.addEventListener("click", async () => {
+    const link = buildPairingLink();
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      showToast("📋 iPhone-Kopplungslink kopiert – einfach ans iPhone senden!");
+    } catch {
+      window.prompt("Kopplungslink kopieren:", link);
+    }
+  });
+
+  document.getElementById("sync-share-link-btn")?.addEventListener("click", async () => {
+    const link = buildPairingLink();
+    if (!link) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Personal-TV Geräte-Sync", text: "Einmal auf dem iPhone öffnen zum Koppeln:", url: link });
+        return;
+      } catch {}
+    }
+    try {
+      await navigator.clipboard.writeText(link);
+      showToast("📋 Link in Zwischenablage kopiert!");
+    } catch {}
+  });
+
+  document.getElementById("sync-copy-script-btn")?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(APPS_SCRIPT_SNIPPET);
+      showToast("📄 Apps-Script-Code kopiert!");
+    } catch {
+      window.prompt("Apps-Script-Code kopieren:", APPS_SCRIPT_SNIPPET);
+    }
+  });
+
+  document.getElementById("sync-export-json")?.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify({ version: APP_VERSION, exportedAt: new Date().toISOString(), state: getSyncPayload() }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `personal-tv-backup-${getBerlinDateOffset(0)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast("💾 Backup heruntergeladen");
+  });
+
+  document.getElementById("sync-import-json")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const payload = parsed.state || parsed;
+      applySyncPayload(payload, Date.now());
+      scheduleCloudPush(Date.now());
+      showToast("✓ Backup erfolgreich eingespielt!");
+      modal.classList.add("hidden");
+    } catch {
+      showToast("Backup-Datei konnte nicht gelesen werden.");
+    }
+  });
+
+  // Check for 1-Click iPhone Pairing Link in URL
+  const pairedNow = consumePairingLinkFromUrl();
+  updateSyncUi();
+  if (pairedNow) {
+    showToast("📱 iPhone erfolgreich mit Cloud-Sync gekoppelt – lade Daten…");
+  }
+}
+
 initTheme();
 initEvents();
+initSyncModal();
 initVersionAndUpdateCheck();
-initData().catch((err) => {
+initData().then(() => {
+  if (isSyncConfigured()) syncWithCloud(false);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && isSyncConfigured()) syncWithCloud(false);
+  });
+}).catch((err) => {
   document.getElementById("loading-state").innerHTML =
     `<p style="color:#f87171;">Fehler beim Laden der Programmdaten (${esc(err.message)}). Bitte Seite neu laden.</p>`;
 });
