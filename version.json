@@ -1,6 +1,6 @@
 {
-  "version": "1.6.1",
+  "version": "1.6.2",
   "buildDate": "2026-12-09",
   "name": "Personal-TV",
-  "notes": "Mitternachts-Fix für '● Jetzt': zeigt auch alle laufenden Sendungen, die vor 00:00 Uhr begonnen haben"
+  "notes": "CSV-Refresh wechselt offen klar zu '✕ Schließen', klappt nach Import automatisch zu und reagiert auf Esc"
 }

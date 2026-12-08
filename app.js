@@ -19,7 +19,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.6.1";
+const APP_VERSION = "1.6.2";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -1410,9 +1410,9 @@ function renderNetflixView() {
               <button type="button" class="nf-profile-pill" id="nf-add-profile-btn" title="Neues Profil anlegen">+</button>
             </div>
           `}
-          <button type="button" class="nf-refresh-trigger ${state.netflixRefreshOpen ? "active" : ""}" id="toggle-nf-refresh-btn" title="10-Sekunden-Refresh am Mac">
-            <span>↻</span>
-            <span>CSV-Refresh</span>
+          <button type="button" class="nf-refresh-trigger ${state.netflixRefreshOpen ? "active" : ""}" id="toggle-nf-refresh-btn" title="${state.netflixRefreshOpen ? "CSV-Refresh schließen" : "10-Sekunden-Refresh am Mac öffnen"}">
+            <span>${state.netflixRefreshOpen ? "✕" : "↻"}</span>
+            <span>${state.netflixRefreshOpen ? "Schließen" : "CSV-Refresh"}</span>
           </button>
         </div>
       </div>
@@ -2174,6 +2174,7 @@ function bindViewEvents() {
         day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
       }).format(new Date());
       saveNfProfiles();
+      state.netflixRefreshOpen = false;
       renderActiveView();
       const syncHint = isSyncConfigured() ? " • ☁️ Sync aufs iPhone läuft" : "";
       showToast(`⚡ 10s-Refresh: +${addedCount} neu (${parsed.length} gesamt) für „${prof.name}“${syncHint}`);
@@ -2554,6 +2555,10 @@ function initEvents() {
       detailModal.classList.add("hidden");
       chModal.classList.add("hidden");
       calModal?.classList.add("hidden");
+      if (state.netflixRefreshOpen) {
+        state.netflixRefreshOpen = false;
+        renderActiveView();
+      }
     }
   });
 }
