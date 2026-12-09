@@ -1,6 +1,6 @@
 {
-  "version": "1.7.0",
+  "version": "1.7.1",
   "buildDate": "2026-12-09",
   "name": "Personal-TV",
-  "notes": "Neu: Vollständige ARD & ZDF Mediathek integriert – unabhängig von Netflix & lokalen Sendern, mit Live-Volltextsuche (>200.000 Sendungen), Profi-Filtern, Themen-Welten, Karten/Liste & eingebautem HD-Player"
+  "notes": "Mediathek-Feinschliff (2 Qualitäts-Iterationen): +10.800 Sendungen (ZDFneo, ZDFinfo, ONE, ARD-alpha, KiKA), Multi-Reihen Themen-Welten, 1-Klick-Play & HD/SD-Umschalter, direkter HD-Player aus Merkliste, Zeitraum+Sortierung & mobile Listen-Optik optimiert"
 }

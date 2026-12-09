@@ -24,9 +24,9 @@ import {
   MEDIATHEK_SINGLE_CHANNELS,
   MEDIATHEK_PRESETS,
   searchMediathek
-} from "./mediathek-engine.js?v=1.7.0";
+} from "./mediathek-engine.js?v=1.7.1";
 
-const APP_VERSION = "1.7.0";
+const APP_VERSION = "1.7.1";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -1742,6 +1742,41 @@ function rememberMediathekQuery(q) {
   localStorage.setItem(STORAGE_KEYS.mediathekRecent, JSON.stringify(mt.recentQueries));
 }
 
+function closeDetailModal() {
+  const detailModal = document.getElementById("detail-modal");
+  if (!detailModal) return;
+  detailModal.querySelectorAll("video").forEach((v) => {
+    try { v.pause(); v.removeAttribute("src"); v.load(); } catch {}
+  });
+  const bodyEl = document.getElementById("modal-body");
+  if (bodyEl) bodyEl.innerHTML = "";
+  detailModal.classList.add("hidden");
+}
+
+function buildMediathekWatchlistItem(item) {
+  return {
+    id: item.id,
+    isMediathek: true,
+    title: item.title,
+    subtitle: `${item.channelLabel} Mediathek • ${item.topic || item.durationText}`,
+    desc: item.desc,
+    channelName: `${item.channelLabel} Mediathek`,
+    channelLabel: item.channelLabel,
+    channelColor: item.channelColor,
+    family: item.family,
+    topic: item.topic || "",
+    genre: item.durationText,
+    durationText: item.durationText,
+    dateText: item.dateText || "",
+    streamUrl: item.streamUrl || "",
+    streamHd: item.streamHd || "",
+    streamSd: item.streamSd || "",
+    isHd: Boolean(item.isHd),
+    webUrl: item.webUrl,
+    mediathek: item.webUrl
+  };
+}
+
 async function runMediathekSearch({ append = false } = {}) {
   const mt = state.mediathek;
   mt.loading = true;
@@ -1749,9 +1784,13 @@ async function runMediathekSearch({ append = false } = {}) {
   if (!append) mt.offset = 0;
   if (state.activeView === "mediathek" && !state.searchQuery.trim()) renderActiveView();
 
+  const activePresetObj = mt.activePreset ? MEDIATHEK_PRESETS.find((p) => p.id === mt.activePreset) : null;
+  const presetTopics = activePresetObj?.topics && !mt.query.trim() ? activePresetObj.topics : null;
+
   try {
     const res = await searchMediathek({
       query: mt.query,
+      topics: presetTopics,
       searchScope: mt.searchScope,
       group: mt.group,
       singleChannel: mt.singleChannel,
@@ -1811,6 +1850,7 @@ function renderMediathekCard(item) {
       <div class="card-foot">
         <span class="genre-tag">${esc(item.durationText)}</span>
         <div class="card-mini-actions">
+          ${item.streamUrl ? `<button class="mini-btn" data-mt-play="${esc(item.id)}" title="Direkt im HD-Player abspielen">▶ Play</button>` : ""}
           <button class="mini-btn ${saved ? "saved" : ""}" data-mt-save="${esc(item.id)}" title="Auf Merkliste setzen">
             ${saved ? "★ Gemerkt" : "☆ Merken"}
           </button>
@@ -1836,7 +1876,8 @@ function renderMediathekList(items) {
               </div>
             </div>
             <div class="card-mini-actions">
-              <button class="mini-btn ${saved ? "saved" : ""}" data-mt-save="${esc(item.id)}">${saved ? "★" : "☆"}</button>
+              ${item.streamUrl ? `<button class="mini-btn" data-mt-play="${esc(item.id)}" title="Direkt abspielen">▶</button>` : ""}
+              <button class="mini-btn ${saved ? "saved" : ""}" data-mt-save="${esc(item.id)}" title="Merken">${saved ? "★" : "☆"}</button>
             </div>
           </div>
         `;
@@ -1966,16 +2007,30 @@ function renderMediathekView() {
             <input type="checkbox" id="mt-accessible" ${mt.includeAccessible ? "checked" : ""} />
             <span>Barrierefreie Fassungen (AD/DGS)</span>
           </label>
+
+          ${activeFilterCount > 0 ? `
+            <button type="button" class="mini-btn" id="mt-reset-filters" title="Alle Filter auf Standard zurücksetzen">↺ Filter zurücksetzen</button>
+          ` : ""}
         </div>
       ` : ""}
     </div>
 
     <div class="section-head">
       <h3 class="section-title">
-        ${mt.query ? `Treffer für „${esc(mt.query)}“` : (MEDIATHEK_PRESETS.find((p) => p.id === mt.activePreset)?.label || "Aktuelle Sendungen")}
+        ${mt.query
+          ? `${mt.searchScope === "topic" ? "Sendereihe" : "Treffer für"} „${esc(mt.query)}“`
+          : (MEDIATHEK_PRESETS.find((p) => p.id === mt.activePreset)?.label || "Aktuelle Sendungen")}
       </h3>
       <span class="section-sub">
-        ${mt.loading ? "Suche läuft…" : `${mt.items.length} angezeigt${mt.totalResults > mt.items.length ? ` von ${mt.totalResults.toLocaleString("de-DE")} Treffern` : ""}${mt.searchTimeMs ? ` • ${mt.searchTimeMs} ms` : ""}`}
+        ${(() => {
+          if (mt.loading) return "Suche läuft…";
+          const ardCnt = mt.items.filter((x) => x.family === "ARD").length;
+          const zdfCnt = mt.items.filter((x) => x.family === "ZDF").length;
+          const splitText = (ardCnt > 0 && zdfCnt > 0) ? ` (${ardCnt} ARD • ${zdfCnt} ZDF)` : "";
+          const totalText = mt.totalResults > mt.items.length ? ` von ${mt.totalResults.toLocaleString("de-DE")} Treffern` : "";
+          const msText = mt.searchTimeMs ? ` • ${mt.searchTimeMs} ms` : "";
+          return `${mt.items.length} angezeigt${splitText}${totalText}${msText}`;
+        })()}
       </span>
     </div>
 
@@ -1998,64 +2053,83 @@ function renderMediathekView() {
   `;
 }
 
-function openMediathekModal(item, showPlayer = false) {
+function openMediathekModal(item, showPlayer = false, quality = "hd") {
   const modal = document.getElementById("detail-modal");
   const body = document.getElementById("modal-body");
   const saved = isSaved(item.id);
+  const hasBothQualities = Boolean(item.streamHd && item.streamSd && item.streamHd !== item.streamSd);
+  const activeStream = quality === "sd" && item.streamSd ? item.streamSd : (item.streamHd || item.streamUrl || item.streamSd || "");
+  const channelLabel = item.channelLabel || item.channelName || "Mediathek";
+  const family = item.family || (String(channelLabel).toUpperCase().includes("ZDF") ? "ZDF" : "ARD");
+  const webUrl = item.webUrl || item.mediathek || "#";
 
   body.innerHTML = `
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
-      <span class="channel-pill" style="background:${esc(item.channelColor)}">${esc(item.channelLabel)}</span>
-      <span class="time-label">${esc(item.dateText)} • ${esc(item.durationText)}${item.isHd ? " • HD" : ""}</span>
+      <span class="channel-pill" style="background:${esc(item.channelColor || "#1d4ed8")}">${esc(channelLabel)}</span>
+      <span class="time-label">${item.dateText ? `${esc(item.dateText)} • ` : ""}${esc(item.durationText || item.genre || "")}${item.isHd ? " • HD" : ""}</span>
     </div>
     ${item.topic ? `<div class="mt-card-topic" style="margin-bottom:4px;">${esc(item.topic)}</div>` : ""}
     <h2 id="modal-title" class="modal-heading">${esc(item.title)}</h2>
 
-    ${showPlayer && item.streamUrl ? `
+    ${showPlayer && activeStream ? `
       <div class="mt-player-wrap">
-        <video class="mt-player-video" controls autoplay playsinline preload="metadata" src="${esc(item.streamUrl)}">
+        <video id="mt-active-video" class="mt-player-video" controls autoplay playsinline preload="metadata" src="${esc(activeStream)}">
           Dein Browser unterstützt das Video-Format nicht.
         </video>
       </div>
+      ${hasBothQualities ? `
+        <div style="display:flex;align-items:center;gap:8px;margin:-6px 0 12px;flex-wrap:wrap;">
+          <span style="font-size:0.74rem;color:var(--text-muted);font-weight:600;">Qualität:</span>
+          <button type="button" class="mini-btn ${quality !== "sd" ? "saved" : ""}" id="mt-qual-hd">HD (Standard)</button>
+          <button type="button" class="mini-btn ${quality === "sd" ? "saved" : ""}" id="mt-qual-sd">SD (Datensparmodus)</button>
+        </div>
+      ` : ""}
     ` : ""}
 
     <p class="modal-desc">${esc(item.desc || "Keine ausführliche Beschreibung in der Mediathek hinterlegt.")}</p>
 
     <div class="modal-actions">
-      ${item.streamUrl && !showPlayer ? `<button type="button" class="btn btn-primary" id="mt-modal-play">▶ Direkt hier abspielen${item.isHd ? " (HD)" : ""}</button>` : ""}
-      <a class="btn ${showPlayer || !item.streamUrl ? "btn-primary" : "btn-secondary"}" href="${esc(item.webUrl)}" target="_blank" rel="noopener">In ${esc(item.family)} Mediathek ↗</a>
+      ${activeStream && !showPlayer ? `<button type="button" class="btn btn-primary" id="mt-modal-play">▶ Direkt hier abspielen${item.isHd ? " (HD)" : ""}</button>` : ""}
+      <a class="btn ${showPlayer || !activeStream ? "btn-primary" : "btn-secondary"}" href="${esc(webUrl)}" target="_blank" rel="noopener">In ${esc(family)} Mediathek ↗</a>
       <button type="button" class="btn btn-secondary" id="mt-modal-save">${saved ? "★ Gemerkt" : "☆ Merken"}</button>
       ${item.topic ? `<button type="button" class="btn btn-secondary" id="mt-modal-series">🔍 Alle Folgen „${esc(item.topic.slice(0, 24))}“</button>` : ""}
-      ${item.streamUrl ? `<a class="btn btn-secondary" href="${esc(item.streamUrl)}" target="_blank" rel="noopener" download>⬇ HD-Stream</a>` : ""}
+      ${activeStream ? `<a class="btn btn-secondary" href="${esc(activeStream)}" target="_blank" rel="noopener" download>⬇ ${quality === "sd" ? "SD" : "HD"}-Stream</a>` : ""}
     </div>
   `;
 
   modal.classList.remove("hidden");
 
   document.getElementById("mt-modal-play")?.addEventListener("click", () => {
-    openMediathekModal(item, true);
+    openMediathekModal(item, true, quality);
   });
 
-  document.getElementById("mt-modal-save")?.addEventListener("click", () => {
-    toggleWatchlist({
-      id: item.id,
-      title: item.title,
-      subtitle: `${item.channelLabel} Mediathek • ${item.topic || item.durationText}`,
-      desc: item.desc,
-      channelName: `${item.channelLabel} Mediathek`,
-      channelColor: item.channelColor,
-      genre: item.durationText,
-      mediathek: item.webUrl
-    });
-    openMediathekModal(item, showPlayer);
+  const switchQuality = (nextQual) => {
+    const vid = document.getElementById("mt-active-video");
+    const pos = vid ? vid.currentTime : 0;
+    openMediathekModal(item, true, nextQual);
+    const newVid = document.getElementById("mt-active-video");
+    if (newVid && pos > 1) {
+      newVid.addEventListener("loadedmetadata", () => {
+        try { newVid.currentTime = pos; } catch {}
+      }, { once: true });
+    }
+  };
+  document.getElementById("mt-qual-hd")?.addEventListener("click", () => switchQuality("hd"));
+  document.getElementById("mt-qual-sd")?.addEventListener("click", () => switchQuality("sd"));
+
+  document.getElementById("mt-modal-save")?.addEventListener("click", (e) => {
+    toggleWatchlist(buildMediathekWatchlistItem(item));
+    const nowSaved = isSaved(item.id);
+    e.currentTarget.textContent = nowSaved ? "★ Gemerkt" : "☆ Merken";
   });
 
   document.getElementById("mt-modal-series")?.addEventListener("click", () => {
-    modal.classList.add("hidden");
+    closeDetailModal();
     const mt = state.mediathek;
     mt.query = item.topic;
     mt.searchScope = "topic";
     mt.duration = "all";
+    mt.timeframe = "all";
     mt.activePreset = "";
     rememberMediathekQuery(item.topic);
     switchView("mediathek");
@@ -2594,8 +2668,15 @@ function bindViewEvents() {
 
   root.querySelectorAll("[data-mt-group]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      mt.group = btn.dataset.mtGroup;
+      const nextGroup = btn.dataset.mtGroup;
+      mt.group = nextGroup;
       mt.singleChannel = "";
+      // Wenn eine anbieterspezifische Themen-Welt (z. B. ZDF-Krimis) aktiv ist und auf den anderen Anbieter gewechselt wird,
+      // automatisch auf „Neu“ umschalten, damit sofort relevante Ergebnisse statt 0 Treffer erscheinen.
+      const curPreset = MEDIATHEK_PRESETS.find((p) => p.id === mt.activePreset);
+      if (curPreset && !mt.query.trim() && curPreset.group !== nextGroup && (curPreset.group === "ard" || curPreset.group === "zdf") && (nextGroup === "ard" || nextGroup === "zdf")) {
+        mt.activePreset = "fresh";
+      }
       runMediathekSearch();
     });
   });
@@ -2624,6 +2705,15 @@ function bindViewEvents() {
     mt.includeAccessible = e.target.checked;
     runMediathekSearch();
   });
+  root.querySelector("#mt-reset-filters")?.addEventListener("click", () => {
+    mt.singleChannel = "";
+    mt.duration = "long30";
+    mt.timeframe = "all";
+    mt.searchScope = "all";
+    mt.sort = "timestamp_desc";
+    mt.includeAccessible = false;
+    runMediathekSearch();
+  });
 
   root.querySelectorAll("[data-mt-viewmode]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -2644,21 +2734,20 @@ function bindViewEvents() {
     });
   });
 
+  root.querySelectorAll("[data-mt-play]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const item = mt.items.find((x) => x.id === btn.dataset.mtPlay);
+      if (item) openMediathekModal(item, true);
+    });
+  });
+
   root.querySelectorAll("[data-mt-save]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const item = mt.items.find((x) => x.id === btn.dataset.mtSave);
       if (!item) return;
-      toggleWatchlist({
-        id: item.id,
-        title: item.title,
-        subtitle: `${item.channelLabel} Mediathek • ${item.topic || item.durationText}`,
-        desc: item.desc,
-        channelName: `${item.channelLabel} Mediathek`,
-        channelColor: item.channelColor,
-        genre: item.durationText,
-        mediathek: item.webUrl
-      });
+      toggleWatchlist(buildMediathekWatchlistItem(item));
     });
   });
 
@@ -3045,7 +3134,12 @@ function bindViewEvents() {
   root.querySelectorAll("[data-saved-open]").forEach((el) => {
     el.addEventListener("click", () => {
       const it = state.watchlist.find((w) => w.id === el.dataset.savedOpen);
-      if (it) openDetailModal(it);
+      if (!it) return;
+      if (it.isMediathek || it.streamUrl) {
+        openMediathekModal(it, false);
+      } else {
+        openDetailModal(it);
+      }
     });
   });
 }
@@ -3087,14 +3181,6 @@ function initEvents() {
 
   // Modals close
   const detailModal = document.getElementById("detail-modal");
-  const closeDetailModal = () => {
-    detailModal.querySelectorAll("video").forEach((v) => {
-      try { v.pause(); v.removeAttribute("src"); v.load(); } catch {}
-    });
-    const bodyEl = document.getElementById("modal-body");
-    if (bodyEl) bodyEl.innerHTML = "";
-    detailModal.classList.add("hidden");
-  };
   document.getElementById("modal-close").addEventListener("click", closeDetailModal);
   detailModal.addEventListener("click", (e) => {
     if (e.target === detailModal) closeDetailModal();

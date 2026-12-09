@@ -1,14 +1,15 @@
 /**
- * Personal-TV · ARD & ZDF Mediathek Engine (v1.7.0)
+ * Personal-TV · ARD & ZDF Mediathek Engine (v1.7.1)
  * Nutzt die offene MediathekViewWeb-Such-API (https://mediathekviewweb.de/api/query)
  * mit >200.000 indexierten ARD-, ZDF- & Partner-Sendungen.
  *
  * Features:
- * - Unabhängig von Netflix-Profilen & lokalen Sender-Einstellungen
+ * - 100 % unabhängig von Netflix-Profilen & lokalen Sender-Einstellungen
+ * - Vollständige ARD- & ZDF-Senderfamilien inkl. ZDFneo, ZDFinfo, ONE, ARD-alpha & KiKA
+ * - Multi-Reihen Themen-Welten (echte OR-Abfragen für Krimis, Satire, Talk, Dokus, Sport, Reise)
  * - Intelligente Multi-Feld-Suche (Thema, Titel, Beschreibung) mit Request-Abort & Cache
+ * - Kombinierbare Zeitraum- & Sortierfilter (inkl. „Letzte 7 Tage + Längste zuerst“)
  * - Automatische Bereinigung von Audiodeskription / Gebärdensprache / Klare Sprache Duplikaten
- * - Laufzeit-, Zeitraum-, Anbieter-, Einzelsender- & Sortierfilter
- * - Kuratierte Themen-Welten (Tatort, Spielfilme, Terra X, Kabarett, Sport, Talk, Reise, Wissen)
  */
 
 const MVW_API = "https://mediathekviewweb.de/api/query";
@@ -16,19 +17,19 @@ const MVW_API = "https://mediathekviewweb.de/api/query";
 export const MEDIATHEK_GROUPS = {
   ard_zdf: {
     label: "ARD & ZDF",
-    channels: ["ARD", "ZDF", "BR", "WDR", "NDR", "SWR", "MDR", "HR", "RBB", "SR", "ZDF-tivi"]
+    channels: ["ARD", "ZDF", "ZDFneo", "ZDFinfo", "ONE", "ARD-alpha", "BR", "WDR", "NDR", "SWR", "MDR", "HR", "RBB", "SR", "ZDF-tivi"]
   },
   ard: {
     label: "Nur ARD",
-    channels: ["ARD", "BR", "WDR", "NDR", "SWR", "MDR", "HR", "RBB", "SR"]
+    channels: ["ARD", "ONE", "ARD-alpha", "BR", "WDR", "NDR", "SWR", "MDR", "HR", "RBB", "SR"]
   },
   zdf: {
     label: "Nur ZDF",
-    channels: ["ZDF", "ZDF-tivi"]
+    channels: ["ZDF", "ZDFneo", "ZDFinfo", "ZDF-tivi"]
   },
   all_public: {
     label: "ARD, ZDF, ARTE & 3sat",
-    channels: ["ARD", "ZDF", "ARTE.DE", "3Sat", "BR", "WDR", "NDR", "SWR", "MDR", "HR", "RBB", "SR", "PHOENIX"]
+    channels: ["ARD", "ZDF", "ZDFneo", "ZDFinfo", "ONE", "ARD-alpha", "ARTE.DE", "3Sat", "BR", "WDR", "NDR", "SWR", "MDR", "HR", "RBB", "SR", "PHOENIX", "KiKA"]
   }
 };
 
@@ -36,6 +37,10 @@ export const MEDIATHEK_SINGLE_CHANNELS = [
   { id: "", label: "Alle Sender der Gruppe" },
   { id: "ARD", label: "Das Erste (ARD)" },
   { id: "ZDF", label: "ZDF" },
+  { id: "ZDFneo", label: "ZDFneo" },
+  { id: "ZDFinfo", label: "ZDFinfo" },
+  { id: "ONE", label: "ONE (ARD)" },
+  { id: "ARD-alpha", label: "ARD-alpha" },
   { id: "BR", label: "BR (Bayerischer Rundfunk)" },
   { id: "WDR", label: "WDR" },
   { id: "NDR", label: "NDR" },
@@ -46,20 +51,111 @@ export const MEDIATHEK_SINGLE_CHANNELS = [
   { id: "SR", label: "SR" },
   { id: "ARTE.DE", label: "ARTE" },
   { id: "3Sat", label: "3sat" },
-  { id: "PHOENIX", label: "phoenix" }
+  { id: "PHOENIX", label: "phoenix" },
+  { id: "KiKA", label: "KiKA" }
 ];
 
 export const MEDIATHEK_PRESETS = [
-  { id: "fresh", label: "🔥 Neu (> 30 Min.)", query: "", group: "ard_zdf", duration: "long30", sort: "timestamp_desc", desc: "Aktuelle Langform-Sendungen aus ARD & ZDF (ohne kurze Clips)" },
-  { id: "tatort", label: "🕵️ Tatort & Krimi", query: "Tatort", group: "ard", duration: "long45", sort: "timestamp_desc", desc: "Alle verfügbaren Tatort-Fälle in der ARD Mediathek" },
-  { id: "zdf_krimi", label: "🔎 ZDF-Krimis", query: "Krimi", group: "zdf", duration: "long45", sort: "timestamp_desc", desc: "Wilsberg, Der Alte, Ein Fall für zwei, SOKO & ZDF-Krimis" },
-  { id: "films", label: "🎬 Spielfilme", query: "Spielfilm", group: "ard_zdf", duration: "film75", sort: "timestamp_desc", desc: "Spielfilme in voller Länge (> 75 Min.) in ARD & ZDF" },
-  { id: "terrax", label: "🌍 Terra X & Dokus", query: "Terra X", group: "zdf", duration: "medium", sort: "timestamp_desc", desc: "Terra X, Harald Lesch & große ZDF-Dokumentationen" },
-  { id: "ard_doku", label: "🎥 ARD Story & Doku", query: "Dokumentation", group: "ard", duration: "long30", sort: "timestamp_desc", desc: "ARD Story, Reportagen & Dokumentarfilme" },
-  { id: "satire", label: "🎭 Satire & Kabarett", query: "heute-show", group: "ard_zdf", duration: "medium", sort: "timestamp_desc", desc: "heute-show, Magazin Royale, Extra 3 & Kabarett" },
-  { id: "sport", label: "⚽ Sportschau & Sport", query: "Sportschau", group: "ard_zdf", duration: "all", sort: "timestamp_desc", desc: "Sportschau, aktuelles sportstudio & Highlights" },
-  { id: "talk", label: "🗣️ Talk & Politik", query: "Markus Lanz", group: "ard_zdf", duration: "long30", sort: "timestamp_desc", desc: "Markus Lanz, Maischberger, Illner & Miosga" },
-  { id: "nature", label: "⛰️ Berge & Reise", query: "Alpen", group: "all_public", duration: "long30", sort: "timestamp_desc", desc: "Alpen, Natur, Wunderschön & Berg-Dokus" }
+  {
+    id: "fresh",
+    label: "🔥 Neu (> 30 Min.)",
+    query: "",
+    topics: null,
+    group: "ard_zdf",
+    duration: "long30",
+    sort: "timestamp_desc",
+    desc: "Aktuelle Langform-Sendungen aus der gesamten ARD- & ZDF-Familie (ohne kurze Clips)"
+  },
+  {
+    id: "tatort",
+    label: "🕵️ Tatort & Polizeiruf",
+    query: "",
+    topics: ["Tatort", "Polizeiruf 110"],
+    group: "ard",
+    duration: "long45",
+    sort: "timestamp_desc",
+    desc: "Alle verfügbaren Tatort- und Polizeiruf-110-Fälle in der ARD Mediathek"
+  },
+  {
+    id: "zdf_krimi",
+    label: "🔎 ZDF-Krimis",
+    query: "",
+    topics: ["Wilsberg", "Der Alte", "Ein Fall für zwei", "Nord Nord Mord", "Stralsund", "SOKO", "Friesland", "München Mord"],
+    group: "zdf",
+    duration: "long45",
+    sort: "timestamp_desc",
+    desc: "Wilsberg, Der Alte, Ein Fall für zwei, Nord Nord Mord, Stralsund, SOKO, Friesland & München Mord"
+  },
+  {
+    id: "films",
+    label: "🎬 Spielfilme",
+    query: "Spielfilm",
+    topics: null,
+    group: "ard_zdf",
+    duration: "film75",
+    sort: "timestamp_desc",
+    desc: "Spielfilme in voller Länge (> 75 Min.) in ARD & ZDF"
+  },
+  {
+    id: "terrax",
+    label: "🌍 Terra X & ZDF-Dokus",
+    query: "",
+    topics: ["Terra X", "ZDFzeit", "37 Grad", "ZDFinfo"],
+    group: "zdf",
+    duration: "medium",
+    sort: "timestamp_desc",
+    desc: "Terra X, Harald Lesch, ZDFzeit, 37 Grad & ZDFinfo-Dokumentationen"
+  },
+  {
+    id: "ard_doku",
+    label: "🎥 ARD Story & Doku",
+    query: "",
+    topics: ["ARD Story", "Erlebnis Erde", "WDR Doku", "NDR Story", "Dokumentarfilm"],
+    group: "ard",
+    duration: "long30",
+    sort: "timestamp_desc",
+    desc: "ARD Story, Erlebnis Erde, WDR/NDR-Dokus & Dokumentarfilme"
+  },
+  {
+    id: "satire",
+    label: "🎭 Satire & Kabarett",
+    query: "",
+    topics: ["heute-show", "ZDF Magazin Royale", "extra 3", "Die Anstalt", "Nuhr im Ersten"],
+    group: "ard_zdf",
+    duration: "medium",
+    sort: "timestamp_desc",
+    desc: "heute-show, ZDF Magazin Royale, extra 3, Die Anstalt & Nuhr im Ersten"
+  },
+  {
+    id: "sport",
+    label: "⚽ Sportschau & Sport",
+    query: "",
+    topics: ["Sportschau", "aktuelles sportstudio", "sportstudio"],
+    group: "ard_zdf",
+    duration: "all",
+    sort: "timestamp_desc",
+    desc: "Sportschau, aktuelles sportstudio & Highlights"
+  },
+  {
+    id: "talk",
+    label: "🗣️ Talk & Politik",
+    query: "",
+    topics: ["Markus Lanz", "maischberger", "maybrit illner", "Caren Miosga", "hart aber fair"],
+    group: "ard_zdf",
+    duration: "long30",
+    sort: "timestamp_desc",
+    desc: "Markus Lanz, maischberger, maybrit illner, Caren Miosga & hart aber fair"
+  },
+  {
+    id: "nature",
+    label: "⛰️ Berge & Reise",
+    query: "",
+    topics: ["Wunderschön", "Bergauf-Bergab", "Alpen", "mareTV"],
+    group: "all_public",
+    duration: "long30",
+    sort: "timestamp_desc",
+    desc: "Wunderschön, Bergauf-Bergab, mareTV & Alpen-Dokus"
+  }
 ];
 
 const VARIANT_RX = /\((audiodeskription|gebärdensprache|klare sprache|originalversion|originalfassung|omu|hörfassung|mit untertiteln)\)|audiodeskription|gebärdensprache|\bAD\b\s*$/i;
@@ -69,12 +165,12 @@ let activeAbortController = null;
 
 function getDurationBounds(durationKey) {
   switch (durationKey) {
-    case "short": return { min: 60, max: 900 };        // 1–15 Min.
-    case "medium": return { min: 900, max: 2700 };     // 15–45 Min.
+    case "short": return { min: 60, max: 900 };          // 1–15 Min.
+    case "medium": return { min: 900, max: 2700 };       // 15–45 Min.
     case "long30": return { min: 1800, max: undefined }; // ab 30 Min.
     case "long45": return { min: 2700, max: undefined }; // ab 45 Min.
     case "film75": return { min: 4500, max: undefined }; // ab 75 Min. (Spielfilm)
-    default: return { min: 120, max: undefined };      // ab 2 Min. (filtert 20s-Snippets aus)
+    default: return { min: 120, max: undefined };        // ab 2 Min. (filtert 20s-Snippets aus)
   }
 }
 
@@ -92,10 +188,15 @@ function getTimeframeCutoff(timeframeKey) {
 export function getChannelBadgeMeta(chName = "") {
   const up = chName.toUpperCase();
   if (up === "ZDF" || up === "ZDF-TIVI") return { label: chName, color: "#ea580c", family: "ZDF" };
+  if (up === "ZDFNEO") return { label: "ZDFneo", color: "#c2410c", family: "ZDF" };
+  if (up === "ZDFINFO") return { label: "ZDFinfo", color: "#9a3412", family: "ZDF" };
   if (up === "ARD") return { label: "Das Erste", color: "#1d4ed8", family: "ARD" };
+  if (up === "ONE") return { label: "ONE", color: "#2563eb", family: "ARD" };
+  if (up === "ARD-ALPHA") return { label: "ARD-alpha", color: "#1e40af", family: "ARD" };
   if (up === "ARTE.DE" || up === "ARTE") return { label: "ARTE", color: "#f59e0b", family: "Partner" };
   if (up === "3SAT") return { label: "3sat", color: "#b91c1c", family: "Partner" };
   if (up === "PHOENIX") return { label: "phoenix", color: "#0f766e", family: "Partner" };
+  if (up === "KIKA") return { label: "KiKA", color: "#16a34a", family: "Partner" };
   return { label: chName, color: "#0369a1", family: "ARD" };
 }
 
@@ -141,7 +242,9 @@ function cleanAndDeduplicate(rawItems, { includeAccessible = false, minTimestamp
     seen.add(dedupKey);
 
     const meta = getChannelBadgeMeta(it.channel);
-    const streamUrl = it.url_video_hd || it.url_video || it.url_video_low || "";
+    const streamHd = it.url_video_hd || "";
+    const streamSd = it.url_video || it.url_video_low || "";
+    const streamUrl = streamHd || streamSd || "";
     const webUrl = it.url_website || (meta.family === "ZDF"
       ? `https://www.zdf.de/suche?q=${encodeURIComponent(it.title)}`
       : `https://www.ardmediathek.de/suche/${encodeURIComponent(it.title)}`);
@@ -160,15 +263,25 @@ function cleanAndDeduplicate(rawItems, { includeAccessible = false, minTimestamp
       timestamp: Number(it.timestamp) || 0,
       dateText: formatUnixGerman(it.timestamp),
       streamUrl,
-      streamHd: it.url_video_hd || "",
-      streamSd: it.url_video || "",
+      streamHd,
+      streamSd,
       subtitleUrl: it.url_subtitle || "",
       webUrl,
-      isHd: Boolean(it.url_video_hd)
+      isHd: Boolean(streamHd)
     });
   }
 
   return cleaned;
+}
+
+function sortItemsClientSide(items, sort) {
+  const arr = items.slice();
+  switch (sort) {
+    case "timestamp_asc": return arr.sort((a, b) => a.timestamp - b.timestamp);
+    case "duration_desc": return arr.sort((a, b) => b.duration - a.duration);
+    case "duration_asc": return arr.sort((a, b) => a.duration - b.duration);
+    default: return arr.sort((a, b) => b.timestamp - a.timestamp);
+  }
 }
 
 /**
@@ -176,6 +289,7 @@ function cleanAndDeduplicate(rawItems, { includeAccessible = false, minTimestamp
  */
 export async function searchMediathek({
   query = "",
+  topics = null,       // Optional array of topic strings for multi-series OR presets
   searchScope = "all", // 'all' | 'title' | 'topic'
   group = "ard_zdf",
   singleChannel = "",
@@ -186,7 +300,22 @@ export async function searchMediathek({
   offset = 0,
   size = 45
 } = {}) {
-  const cacheKey = JSON.stringify({ query: query.trim().toLowerCase(), searchScope, group, singleChannel, duration, timeframe, sort, includeAccessible, offset, size });
+  const cleanQuery = query.trim();
+  const topicList = Array.isArray(topics) && topics.length && !cleanQuery ? topics : null;
+
+  const cacheKey = JSON.stringify({
+    query: cleanQuery.toLowerCase(),
+    topics: topicList,
+    searchScope,
+    group,
+    singleChannel,
+    duration,
+    timeframe,
+    sort,
+    includeAccessible,
+    offset,
+    size
+  });
   const cached = responseCache.get(cacheKey);
   if (cached && Date.now() - cached.at < 120000) {
     return cached.data;
@@ -204,17 +333,17 @@ export async function searchMediathek({
     queries.push({ fields: ["channel"], query: singleChannel });
   } else {
     const grp = MEDIATHEK_GROUPS[group] || MEDIATHEK_GROUPS.ard_zdf;
-    // MediathekViewWeb treats multiple channel query objects as OR for the same field!
-    // Actually let's verify: earlier test showed {fields:["channel"],query:"ARD"} + {fields:["channel"],query:"ZDF"} returned ZDF results.
-    // To be 100% certain all channels in the group match, we query the group channels cleanly:
     for (const ch of grp.channels) {
       queries.push({ fields: ["channel"], query: ch });
     }
   }
 
-  // Text query (supports multi-word precision search!)
-  const cleanQuery = query.trim();
-  if (cleanQuery) {
+  // Multi-topic OR preset vs. user text query
+  if (topicList) {
+    for (const t of topicList) {
+      queries.push({ fields: ["topic"], query: t });
+    }
+  } else if (cleanQuery) {
     const fields = searchScope === "topic"
       ? ["topic"]
       : searchScope === "title"
@@ -225,15 +354,19 @@ export async function searchMediathek({
 
   const bounds = getDurationBounds(duration);
   const [sortBy, sortOrder] = sort.split("_");
+  const minTimestamp = getTimeframeCutoff(timeframe);
+
+  // If a timeframe is active AND the user chose a non-newest sort (e.g. longest first or oldest first),
+  // fetch the newest batch first so we get items inside the timeframe, then sort client-side!
+  const needsClientTimeframeSort = Boolean(minTimestamp) && sort !== "timestamp_desc";
 
   const payload = {
     queries,
-    sortBy: sortBy === "duration" ? "duration" : "timestamp",
-    sortOrder: sortOrder === "asc" ? "asc" : "desc",
+    sortBy: needsClientTimeframeSort ? "timestamp" : (sortBy === "duration" ? "duration" : "timestamp"),
+    sortOrder: needsClientTimeframeSort ? "desc" : (sortOrder === "asc" ? "asc" : "desc"),
     future: false,
-    offset,
-    // Request slightly more raw entries so after deduplicating AD/Gebärdensprache we still get plenty of clean items
-    size: Math.min(80, Math.round(size * 1.6))
+    offset: needsClientTimeframeSort ? 0 : offset,
+    size: needsClientTimeframeSort ? 150 : Math.min(80, Math.round(size * 1.6))
   };
   if (bounds.min) payload.duration_min = bounds.min;
   if (bounds.max) payload.duration_max = bounds.max;
@@ -258,15 +391,21 @@ export async function searchMediathek({
     ? new Set([singleChannel.toUpperCase()])
     : new Set((MEDIATHEK_GROUPS[group] || MEDIATHEK_GROUPS.ard_zdf).channels.map((c) => c.toUpperCase()));
 
-  const minTimestamp = getTimeframeCutoff(timeframe);
-  const items = cleanAndDeduplicate(json.result?.results || [], { includeAccessible, minTimestamp, allowedChannels });
+  const rawResults = json.result?.results || [];
+  let items = cleanAndDeduplicate(rawResults, { includeAccessible, minTimestamp, allowedChannels });
+  if (needsClientTimeframeSort) {
+    items = sortItemsClientSide(items, sort);
+  }
+
+  const apiTotal = Number(json.result?.queryInfo?.totalResults || items.length);
+  const reachedTimeframeEnd = Boolean(minTimestamp) && rawResults.length > 0 && Number(rawResults[rawResults.length - 1]?.timestamp || 0) < minTimestamp;
 
   const data = {
     items,
-    totalResults: Number(json.result?.queryInfo?.totalResults || items.length),
-    rawCount: (json.result?.results || []).length,
+    totalResults: minTimestamp ? items.length : apiTotal,
+    rawCount: rawResults.length,
     searchTimeMs: Number(json.result?.queryInfo?.searchEngineTime || 0),
-    hasMore: (offset + payload.size) < Number(json.result?.queryInfo?.totalResults || 0)
+    hasMore: needsClientTimeframeSort || reachedTimeframeEnd ? false : (offset + payload.size) < apiTotal
   };
 
   responseCache.set(cacheKey, { at: Date.now(), data });
