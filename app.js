@@ -19,7 +19,7 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.6.2";
+const APP_VERSION = "1.6.3";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -28,6 +28,7 @@ const STORAGE_KEYS = {
   enabledChannels: "tvk_enabled_channels_v1",
   channelOrder: "tvk_channel_order_v1",
   viewMode: "tvk_viewmode_v1",
+  footballViewMode: "tvk_fb_viewmode_v1",
   netflixProfiles: "tvk_nf_profiles_v1",
   netflixActiveProfile: "tvk_nf_active_profile_v1",
   deviceName: "tvk_device_name_v1",
@@ -59,6 +60,7 @@ const state = {
   tvChannelFilterOpen: false,
   tvViewMode: localStorage.getItem(STORAGE_KEYS.viewMode) === "list" ? "list" : "cards", // 'cards' | 'list'
   footballFilter: "all",
+  footballViewMode: localStorage.getItem(STORAGE_KEYS.footballViewMode) === "list" ? "list" : "cards",
   netflixFilter: "all",
   netflixSubTab: "foryou", // 'foryou' | 'watching' | 'seen' | 'top10'
   netflixTypeFilter: "all", // 'all' | 'Film' | 'Serie'
@@ -527,7 +529,9 @@ async function initData() {
   document.getElementById("footer-meta").textContent =
     `Aktualisiert: ${fmtUpd} Uhr • ${state.meta.stats.tvDaysWithData} Tage Free-TV EPG • ${state.football.length} Spiele`;
 
-  document.getElementById("nav-football-count").textContent = state.football.length;
+  const todayBerlinStr = getBerlinDateOffset(0);
+  const upcomingFootballCount = state.football.filter((m) => m.date >= todayBerlinStr).length;
+  document.getElementById("nav-football-count").textContent = upcomingFootballCount;
   updateWatchlistCounters();
 
   // Einmalige automatische Bereinigung älterer ungruppierter Serien-Folgen in allen lokalen Profilen
@@ -1286,12 +1290,50 @@ function renderTvView() {
   `;
 }
 
-function renderFootballView() {
-  const skyCount = state.football.filter((m) => m.broadcasterId === "sky-bl").length;
-  const clCount = state.football.filter((m) => m.leagueKey === "ucl").length;
-  const primeCount = state.football.filter((m) => m.isPrimeExclusive).length;
+function renderFootballList(matches) {
+  const byDate = new Map();
+  for (const m of matches) {
+    if (!byDate.has(m.date)) byDate.set(m.date, []);
+    byDate.get(m.date).push(m);
+  }
 
-  let matches = state.football.slice();
+  return [...byDate.entries()].map(([dateStr, dayMatches]) => `
+    <div class="fb-day-group">
+      <div class="fb-day-heading">${esc(formatFullDate(dateStr))}</div>
+      <div class="fb-list">
+        ${dayMatches.map((m) => {
+          const saved = isSaved(m.id);
+          const darkText = m.broadcasterColor === "#facc15" ? "dark-text" : "";
+          const shortBroadcaster = m.isPrimeExclusive ? "Prime Video" : m.broadcasterId === "sky-bl" ? "Sky BL" : "DAZN";
+          return `
+            <div class="fb-list-row ${m.isPrimeExclusive ? "prime-row" : ""}" data-match-id="${esc(m.id)}">
+              <span class="fb-list-time">${esc(m.startTime)}</span>
+              <span class="channel-pill fb-list-broadcaster ${darkText}" style="background:${esc(m.broadcasterColor)};justify-content:center;">${esc(shortBroadcaster)}</span>
+              <div class="fb-list-teams">
+                ${m.team1Icon ? `<img class="fb-list-crest" src="${esc(m.team1Icon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : ""}
+                <span class="fb-list-matchup">${esc(m.team1)} – ${esc(m.team2)}</span>
+                ${m.team2Icon ? `<img class="fb-list-crest" src="${esc(m.team2Icon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />` : ""}
+                <span class="fb-list-comp">• ${esc(m.competition)}</span>
+              </div>
+              <div class="card-mini-actions">
+                <button class="mini-btn ${saved ? "saved" : ""}" data-save-match="${esc(m.id)}">${saved ? "★" : "☆"}</button>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    </div>
+  `).join("");
+}
+
+function renderFootballView() {
+  const todayStr = getBerlinDateOffset(0);
+  const upcomingAll = state.football.filter((m) => m.date >= todayStr);
+  const skyCount = upcomingAll.filter((m) => m.broadcasterId === "sky-bl").length;
+  const clCount = upcomingAll.filter((m) => m.leagueKey === "ucl").length;
+  const primeCount = upcomingAll.filter((m) => m.isPrimeExclusive).length;
+
+  let matches = upcomingAll.slice();
   if (state.footballFilter === "sky") matches = matches.filter((m) => m.broadcasterId === "sky-bl");
   else if (state.footballFilter === "ucl") matches = matches.filter((m) => m.leagueKey === "ucl");
   else if (state.footballFilter === "prime") matches = matches.filter((m) => m.isPrimeExclusive);
@@ -1304,13 +1346,19 @@ function renderFootballView() {
 
   return `
     <div class="section-head">
-      <h2 class="section-title">⚽ Fußball-Zentrale (Heute + 14 Tage)</h2>
-      <span class="section-sub">Sky Bundesliga • UEFA Champions League • Amazon Prime (nur Fußball)</span>
+      <div>
+        <h2 class="section-title">⚽ Fußball-Zentrale (Heute + 14 Tage)</h2>
+        <span class="section-sub">Sky Bundesliga • UEFA Champions League • Amazon Prime (nur Fußball)</span>
+      </div>
+      <div class="view-switch">
+        <button class="${state.footballViewMode === "cards" ? "active" : ""}" data-fb-viewmode="cards">Karten</button>
+        <button class="${state.footballViewMode === "list" ? "active" : ""}" data-fb-viewmode="list">Liste</button>
+      </div>
     </div>
 
     <div class="toolbar">
       <div class="filter-pills">
-        <button class="pill-btn ${state.footballFilter === "all" ? "active" : ""}" data-fb-filter="all">Alle Spiele (${state.football.length})</button>
+        <button class="pill-btn ${state.footballFilter === "all" ? "active" : ""}" data-fb-filter="all">Alle Spiele (${upcomingAll.length})</button>
         <button class="pill-btn sky ${state.footballFilter === "sky" ? "active" : ""}" data-fb-filter="sky">Sky Bundesliga (${skyCount})</button>
         <button class="pill-btn ${state.footballFilter === "ucl" ? "active" : ""}" data-fb-filter="ucl">Champions League (${clCount})</button>
         <button class="pill-btn prime ${state.footballFilter === "prime" ? "active" : ""}" data-fb-filter="prime">Amazon Prime Fußball (${primeCount})</button>
@@ -1319,7 +1367,9 @@ function renderFootballView() {
     </div>
 
     ${matches.length
-      ? `<div class="football-grid" style="margin-bottom:32px;">${matches.map(renderMatchCard).join("")}</div>`
+      ? (state.footballViewMode === "list"
+        ? `<div style="margin-bottom:28px;">${renderFootballList(matches)}</div>`
+        : `<div class="football-grid" style="margin-bottom:32px;">${matches.map(renderMatchCard).join("")}</div>`)
       : `<div class="empty-state" style="margin-bottom:28px;">Keine Spiele für diesen Filter im 15-Tage-Fenster.</div>`}
 
     ${linearSports.length ? `
@@ -1327,7 +1377,25 @@ function renderFootballView() {
         <div class="section-head">
           <h2 class="section-title">📡 Sky Sport Bundesliga &amp; DAZN TV-Programm • ${esc(formatFullDate(state.selectedDate))}</h2>
         </div>
-        <div class="cards-grid">${linearSports.map((p) => renderProgramCard({ ...p, date: state.selectedDate })).join("")}</div>
+        ${state.footballViewMode === "list"
+          ? `<div class="compact-list">${linearSports.map((p) => {
+              const saved = isSaved(p.id);
+              const darkText = p.channelColor === "#facc15" ? "dark-text" : "";
+              return `
+                <div class="compact-row" data-open-id="${esc(p.id)}" data-open-date="${esc(state.selectedDate)}">
+                  <span class="compact-time">${esc(p.startTime)}–${esc(p.endTime)}</span>
+                  <span class="channel-pill ${darkText}" style="background:${esc(p.channelColor)};justify-content:center;">${esc(p.channelShort)}</span>
+                  <div>
+                    <div class="compact-title">${esc(p.title)}</div>
+                    <div class="compact-meta">${esc(p.genre)} • ${p.durationMin} Min.</div>
+                  </div>
+                  <div class="card-mini-actions">
+                    <button class="mini-btn ${saved ? "saved" : ""}" data-save-id="${esc(p.id)}" data-save-date="${esc(state.selectedDate)}">${saved ? "★" : "☆"}</button>
+                  </div>
+                </div>
+              `;
+            }).join("")}</div>`
+          : `<div class="cards-grid">${linearSports.map((p) => renderProgramCard({ ...p, date: state.selectedDate })).join("")}</div>`}
       </section>
     ` : ""}
   `;
@@ -2082,6 +2150,14 @@ function bindViewEvents() {
   root.querySelectorAll("[data-fb-filter]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.footballFilter = btn.dataset.fbFilter;
+      renderActiveView();
+    });
+  });
+
+  root.querySelectorAll("[data-fb-viewmode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.footballViewMode = btn.dataset.fbViewmode;
+      localStorage.setItem(STORAGE_KEYS.footballViewMode, state.footballViewMode);
       renderActiveView();
     });
   });

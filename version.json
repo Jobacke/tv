@@ -1,6 +1,6 @@
 {
-  "version": "1.6.2",
+  "version": "1.6.3",
   "buildDate": "2026-12-09",
   "name": "Personal-TV",
-  "notes": "CSV-Refresh wechselt offen klar zu '✕ Schließen', klappt nach Import automatisch zu und reagiert auf Esc"
+  "notes": "Fußball-Zentrale jetzt umschaltbar zwischen Karten & kompakter Spieltags-Liste + Spiele von gestern automatisch ausgeblendet"
 }
