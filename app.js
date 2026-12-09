@@ -25,9 +25,9 @@ import {
   MEDIATHEK_PRESETS,
   MEDIATHEK_ALL_CATALOG_PRESETS,
   searchMediathek
-} from "./mediathek-engine.js?v=1.7.7";
+} from "./mediathek-engine.js?v=1.7.8";
 
-const APP_VERSION = "1.7.7";
+const APP_VERSION = "1.7.8";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -2175,8 +2175,8 @@ function renderMediathekView() {
             </button>
           </span>
         `).join("")}
-        <button type="button" class="pill-btn mt-preset-manage-btn ${mt.managePresetsOpen ? "active" : ""}" id="mt-toggle-manage-presets" title="Rubriken verwalten (hinzufügen oder entfernen)">
-          ${mt.managePresetsOpen ? "✓ Fertig" : "+ Rubrik"}
+        <button type="button" class="pill-btn mt-preset-manage-btn ${mt.managePresetsOpen ? "active" : ""}" id="mt-toggle-manage-presets" title="Rubriken hinzufügen oder entfernen">
+          ${mt.managePresetsOpen ? "✓ Fertig" : "+/- Rubrik"}
         </button>
       </div>
 
@@ -2190,7 +2190,7 @@ function renderMediathekView() {
             <button type="submit" class="btn btn-primary" style="padding:7px 14px;font-size:0.82rem;">+ Hinzufügen</button>
           </form>
           <button type="button" class="mini-btn ${mt.managePoolOpen ? "saved" : ""}" id="mt-toggle-pool" title="Vorschlagsliste anzeigen &amp; Einträge endgültig löschen">
-            📋 Liste (${addablePresets.length}) ${mt.managePoolOpen ? "▴" : "▾"}
+            ✎ Vorschlagsliste (${addablePresets.length}) ${mt.managePoolOpen ? "▴" : "▾"}
           </button>
           <button type="button" class="mini-btn" id="mt-presets-reset" title="Standard-Rubriken wiederherstellen">↺ Standard</button>
 

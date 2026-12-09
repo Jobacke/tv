@@ -1,6 +1,6 @@
 {
-  "version": "1.7.7",
+  "version": "1.7.8",
   "buildDate": "2026-12-09",
   "name": "Personal-TV",
-  "notes": "Rubriken-Vorschlagsliste A–Z: Entfernte eigene Rubriken (z. B. Hotel) bleiben alphabetisch in der Vorschlagsliste erhalten, Liste selbst bearbeitbar (endgültig löschen) & prominenter „+ Rubrik“-Button"
+  "notes": "Rubriken-Feinschliff: Button heißt jetzt „+/- Rubrik“, kompakteres Eingabefeld & klarer Button „✎ Vorschlagsliste (XX)“"
 }

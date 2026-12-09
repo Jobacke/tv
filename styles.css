@@ -2519,7 +2519,7 @@ html, body {
 .mt-preset-custom-form {
   display: flex;
   gap: 8px;
-  flex: 1;
+  flex: 0 1 420px;
   min-width: 240px;
   align-items: center;
 }
@@ -2527,6 +2527,7 @@ html, body {
 .mt-preset-custom-input {
   flex: 1;
   min-width: 0;
+  max-width: 300px;
   background: var(--bg-card);
   border: 1px solid var(--border-strong);
   color: var(--text);

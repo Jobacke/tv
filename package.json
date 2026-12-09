@@ -1,6 +1,6 @@
 {
   "name": "personal-tv",
-  "version": "1.7.7",
+  "version": "1.7.8",
   "private": true,
   "description": "Personal-TV (Heute + 14 Tage) für Deutsches Free-TV, ARD & ZDF Mediathek, Sky Bundesliga, Champions League, Amazon Prime Fußball & Netflix",
   "scripts": {
