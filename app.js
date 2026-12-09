@@ -19,7 +19,14 @@ import {
   pushCloudState
 } from "./cloud-sync.js?v=1.3.5";
 
-const APP_VERSION = "1.6.3";
+import {
+  MEDIATHEK_GROUPS,
+  MEDIATHEK_SINGLE_CHANNELS,
+  MEDIATHEK_PRESETS,
+  searchMediathek
+} from "./mediathek-engine.js?v=1.7.0";
+
+const APP_VERSION = "1.7.0";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -29,6 +36,8 @@ const STORAGE_KEYS = {
   channelOrder: "tvk_channel_order_v1",
   viewMode: "tvk_viewmode_v1",
   footballViewMode: "tvk_fb_viewmode_v1",
+  mediathekViewMode: "tvk_mt_viewmode_v1",
+  mediathekRecent: "tvk_mt_recent_v1",
   netflixProfiles: "tvk_nf_profiles_v1",
   netflixActiveProfile: "tvk_nf_active_profile_v1",
   deviceName: "tvk_device_name_v1",
@@ -61,6 +70,28 @@ const state = {
   tvViewMode: localStorage.getItem(STORAGE_KEYS.viewMode) === "list" ? "list" : "cards", // 'cards' | 'list'
   footballFilter: "all",
   footballViewMode: localStorage.getItem(STORAGE_KEYS.footballViewMode) === "list" ? "list" : "cards",
+  mediathek: {
+    query: "",
+    searchScope: "all",
+    group: "ard_zdf",
+    singleChannel: "",
+    duration: "long30",
+    timeframe: "all",
+    sort: "timestamp_desc",
+    includeAccessible: false,
+    activePreset: "fresh",
+    viewMode: localStorage.getItem(STORAGE_KEYS.mediathekViewMode) === "list" ? "list" : "cards",
+    filtersOpen: false,
+    items: [],
+    totalResults: 0,
+    searchTimeMs: 0,
+    hasMore: false,
+    offset: 0,
+    loading: false,
+    error: "",
+    loadedOnce: false,
+    recentQueries: loadJson(STORAGE_KEYS.mediathekRecent, [])
+  },
   netflixFilter: "all",
   netflixSubTab: "foryou", // 'foryou' | 'watching' | 'seen' | 'top10'
   netflixTypeFilter: "all", // 'all' | 'Film' | 'Serie'
@@ -1000,12 +1031,15 @@ function renderSearchView() {
     <section class="section-block">
       <div class="section-head">
         <h2 class="section-title">⌕ Suchergebnisse für „${esc(state.searchQuery)}“</h2>
-        <span class="section-sub">${tvResults.length} TV-/Fußball-Treffer • ${nfResults.length} Netflix-Treffer (über alle 15 Tage)</span>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span class="section-sub">${tvResults.length} TV-/Fußball-Treffer • ${nfResults.length} Netflix-Treffer</span>
+          <button type="button" class="btn btn-primary" id="jump-search-mediathek">🏛️ In ARD &amp; ZDF Mediathek suchen →</button>
+        </div>
       </div>
       ${nfResults.length ? `<div class="netflix-grid" style="margin-bottom:18px;">${nfResults.map(renderNetflixCard).join("")}</div>` : ""}
       ${tvResults.length
         ? `<div class="cards-grid">${tvResults.slice(0, 60).map((p) => renderProgramCard(p, true)).join("")}</div>`
-        : (!nfResults.length ? `<div class="empty-state">Keine Treffer für „${esc(state.searchQuery)}“ in den nächsten 15 Tagen gefunden.</div>` : "")}
+        : (!nfResults.length ? `<div class="empty-state">Keine Treffer für „${esc(state.searchQuery)}“ im 15-Tage-TV-Plan. Tippe oben auf <strong>🏛️ In ARD &amp; ZDF Mediathek suchen</strong> für über 200.000 Mediathek-Sendungen!</div>` : "")}
     </section>
   `;
 }
@@ -1695,6 +1729,340 @@ function renderNetflixView() {
   `;
 }
 
+// ============================================================
+// ARD & ZDF Mediathek (unabhängig von Netflix & lokalen Sendern)
+// ============================================================
+let mtDebounceTimer = null;
+
+function rememberMediathekQuery(q) {
+  const clean = (q || "").trim();
+  if (clean.length < 2) return;
+  const mt = state.mediathek;
+  mt.recentQueries = [clean, ...mt.recentQueries.filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(0, 6);
+  localStorage.setItem(STORAGE_KEYS.mediathekRecent, JSON.stringify(mt.recentQueries));
+}
+
+async function runMediathekSearch({ append = false } = {}) {
+  const mt = state.mediathek;
+  mt.loading = true;
+  mt.error = "";
+  if (!append) mt.offset = 0;
+  if (state.activeView === "mediathek" && !state.searchQuery.trim()) renderActiveView();
+
+  try {
+    const res = await searchMediathek({
+      query: mt.query,
+      searchScope: mt.searchScope,
+      group: mt.group,
+      singleChannel: mt.singleChannel,
+      duration: mt.duration,
+      timeframe: mt.timeframe,
+      sort: mt.sort,
+      includeAccessible: mt.includeAccessible,
+      offset: mt.offset,
+      size: 36
+    });
+    if (append) {
+      const existingIds = new Set(mt.items.map((x) => x.id));
+      mt.items = [...mt.items, ...res.items.filter((x) => !existingIds.has(x.id))];
+    } else {
+      mt.items = res.items;
+    }
+    mt.totalResults = res.totalResults;
+    mt.searchTimeMs = res.searchTimeMs;
+    mt.hasMore = res.hasMore;
+    mt.offset += Math.max(36, res.rawCount || 36);
+    mt.loadedOnce = true;
+  } catch (err) {
+    if (err?.name === "AbortError") return;
+    mt.error = err?.message || "Mediathek gerade nicht erreichbar.";
+  } finally {
+    mt.loading = false;
+    if (state.activeView === "mediathek" && !state.searchQuery.trim()) {
+      const activeEl = document.activeElement;
+      const keepFocus = activeEl && activeEl.id === "mt-search-input";
+      const selPos = keepFocus ? activeEl.selectionStart : null;
+      renderActiveView();
+      if (keepFocus) {
+        const inp = document.getElementById("mt-search-input");
+        if (inp) {
+          inp.focus();
+          if (selPos !== null) inp.setSelectionRange(selPos, selPos);
+        }
+      }
+    }
+  }
+}
+
+function renderMediathekCard(item) {
+  const saved = isSaved(item.id);
+  return `
+    <article class="prog-card" data-mt-open="${esc(item.id)}">
+      <div class="card-top">
+        <span class="channel-pill" style="background:${esc(item.channelColor)}">${esc(item.channelLabel)}</span>
+        <span class="time-label">
+          ${item.isHd ? `<span class="mt-hd-tag">HD</span>` : ""}
+          ${esc(item.dateText)}
+        </span>
+      </div>
+      ${item.topic ? `<div class="mt-card-topic">${esc(item.topic)}</div>` : ""}
+      <h3 class="card-title">${esc(item.title)}</h3>
+      ${item.desc ? `<p class="card-desc">${esc(item.desc)}</p>` : ""}
+      <div class="card-foot">
+        <span class="genre-tag">${esc(item.durationText)}</span>
+        <div class="card-mini-actions">
+          <button class="mini-btn ${saved ? "saved" : ""}" data-mt-save="${esc(item.id)}" title="Auf Merkliste setzen">
+            ${saved ? "★ Gemerkt" : "☆ Merken"}
+          </button>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function renderMediathekList(items) {
+  return `
+    <div class="mt-list">
+      ${items.map((item) => {
+        const saved = isSaved(item.id);
+        return `
+          <div class="mt-list-row" data-mt-open="${esc(item.id)}">
+            <span class="nf-seen-date">${esc(item.dateText)}</span>
+            <span class="channel-pill" style="background:${esc(item.channelColor)};justify-content:center;">${esc(item.channelLabel)}</span>
+            <div style="min-width:0;">
+              <div class="compact-title">${esc(item.title)}</div>
+              <div class="compact-meta">
+                ${item.topic ? `<strong>${esc(item.topic)}</strong> • ` : ""}${esc(item.durationText)}${item.isHd ? " • HD" : ""}
+              </div>
+            </div>
+            <div class="card-mini-actions">
+              <button class="mini-btn ${saved ? "saved" : ""}" data-mt-save="${esc(item.id)}">${saved ? "★" : "☆"}</button>
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function renderMediathekView() {
+  const mt = state.mediathek;
+  const activeFilterCount =
+    (mt.singleChannel ? 1 : 0) +
+    (mt.duration !== "long30" ? 1 : 0) +
+    (mt.timeframe !== "all" ? 1 : 0) +
+    (mt.searchScope !== "all" ? 1 : 0) +
+    (mt.sort !== "timestamp_desc" ? 1 : 0) +
+    (mt.includeAccessible ? 1 : 0);
+
+  return `
+    <section class="mt-hero-bar">
+      <div class="mt-hero-top">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div class="mt-brand-badges">
+            <span class="mt-badge-ard">ARD</span>
+            <span class="mt-badge-zdf">ZDF</span>
+          </div>
+          <div>
+            <h2 class="nf-hero-title">ARD &amp; ZDF Mediathek</h2>
+            <div class="nf-hero-stats">
+              <span>Über 200.000 Sendungen auf Abruf • Direkt im HD-Player oder in der offiziellen Mediathek</span>
+            </div>
+          </div>
+        </div>
+        <div class="view-switch">
+          <button class="${mt.viewMode === "cards" ? "active" : ""}" data-mt-viewmode="cards">Karten</button>
+          <button class="${mt.viewMode === "list" ? "active" : ""}" data-mt-viewmode="list">Liste</button>
+        </div>
+      </div>
+
+      <form class="mt-search-form" id="mt-search-form">
+        <div class="mt-search-input-wrap">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input type="search" id="mt-search-input" class="mt-search-input" value="${esc(mt.query)}" placeholder="Suche in ARD &amp; ZDF (Titel, Sendung, Schauspieler, Thema, Beschreibung)…" autocomplete="off" />
+          ${mt.query ? `<button type="button" class="icon-clear" id="mt-clear-query" aria-label="Suche leeren">✕</button>` : ""}
+        </div>
+        <button type="submit" class="btn btn-primary">Suchen</button>
+        <button type="button" class="btn btn-secondary" id="mt-toggle-filters">
+          ⚙ Filter${activeFilterCount ? ` (${activeFilterCount})` : ""} ${mt.filtersOpen ? "▴" : "▾"}
+        </button>
+      </form>
+
+      ${mt.recentQueries.length ? `
+        <div class="mt-search-history">
+          <span>Zuletzt:</span>
+          ${mt.recentQueries.map((rq) => `<button type="button" class="mini-btn" data-mt-recent="${esc(rq)}">${esc(rq)}</button>`).join("")}
+        </div>
+      ` : ""}
+
+      <div class="mt-presets-row">
+        ${MEDIATHEK_PRESETS.map((p) => `
+          <button type="button" class="pill-btn ${mt.activePreset === p.id ? "active" : ""}" data-mt-preset="${p.id}" title="${esc(p.desc)}">
+            ${esc(p.label)}
+          </button>
+        `).join("")}
+      </div>
+    </section>
+
+    <div class="mt-filters-panel">
+      <div class="filter-pills">
+        ${Object.entries(MEDIATHEK_GROUPS).map(([key, cfg]) => `
+          <button type="button" class="pill-btn ${mt.group === key && !mt.singleChannel ? "active" : ""}" data-mt-group="${key}">${esc(cfg.label)}</button>
+        `).join("")}
+      </div>
+
+      ${mt.filtersOpen ? `
+        <div class="mt-select-grid" style="padding-top:8px;border-top:1px solid var(--border);">
+          <label class="mt-select-pill">
+            <span>Sender:</span>
+            <select id="mt-single-channel">
+              ${MEDIATHEK_SINGLE_CHANNELS.map((c) => `<option value="${esc(c.id)}" ${mt.singleChannel === c.id ? "selected" : ""}>${esc(c.label)}</option>`).join("")}
+            </select>
+          </label>
+
+          <label class="mt-select-pill">
+            <span>Laufzeit:</span>
+            <select id="mt-duration">
+              <option value="all" ${mt.duration === "all" ? "selected" : ""}>Alle (> 2 Min.)</option>
+              <option value="short" ${mt.duration === "short" ? "selected" : ""}>Kurz (1–15 Min.)</option>
+              <option value="medium" ${mt.duration === "medium" ? "selected" : ""}>Mittel (15–45 Min.)</option>
+              <option value="long30" ${mt.duration === "long30" ? "selected" : ""}>Ab 30 Min.</option>
+              <option value="long45" ${mt.duration === "long45" ? "selected" : ""}>Ab 45 Min.</option>
+              <option value="film75" ${mt.duration === "film75" ? "selected" : ""}>Spielfilm (> 75 Min.)</option>
+            </select>
+          </label>
+
+          <label class="mt-select-pill">
+            <span>Zeitraum:</span>
+            <select id="mt-timeframe">
+              <option value="all" ${mt.timeframe === "all" ? "selected" : ""}>Alle Zeiträume</option>
+              <option value="2d" ${mt.timeframe === "2d" ? "selected" : ""}>Heute &amp; Gestern</option>
+              <option value="7d" ${mt.timeframe === "7d" ? "selected" : ""}>Letzte 7 Tage</option>
+              <option value="30d" ${mt.timeframe === "30d" ? "selected" : ""}>Letzte 30 Tage</option>
+              <option value="365d" ${mt.timeframe === "365d" ? "selected" : ""}>Letztes Jahr</option>
+            </select>
+          </label>
+
+          <label class="mt-select-pill">
+            <span>Suchbereich:</span>
+            <select id="mt-scope">
+              <option value="all" ${mt.searchScope === "all" ? "selected" : ""}>Überall (Titel, Reihe &amp; Text)</option>
+              <option value="title" ${mt.searchScope === "title" ? "selected" : ""}>Nur Titel &amp; Sendung</option>
+              <option value="topic" ${mt.searchScope === "topic" ? "selected" : ""}>Nur Sendereihe / Thema</option>
+            </select>
+          </label>
+
+          <label class="mt-select-pill">
+            <span>Sortierung:</span>
+            <select id="mt-sort">
+              <option value="timestamp_desc" ${mt.sort === "timestamp_desc" ? "selected" : ""}>Neueste zuerst</option>
+              <option value="timestamp_asc" ${mt.sort === "timestamp_asc" ? "selected" : ""}>Älteste zuerst</option>
+              <option value="duration_desc" ${mt.sort === "duration_desc" ? "selected" : ""}>Längste zuerst</option>
+              <option value="duration_asc" ${mt.sort === "duration_asc" ? "selected" : ""}>Kürzeste zuerst</option>
+            </select>
+          </label>
+
+          <label class="mt-check-pill">
+            <input type="checkbox" id="mt-accessible" ${mt.includeAccessible ? "checked" : ""} />
+            <span>Barrierefreie Fassungen (AD/DGS)</span>
+          </label>
+        </div>
+      ` : ""}
+    </div>
+
+    <div class="section-head">
+      <h3 class="section-title">
+        ${mt.query ? `Treffer für „${esc(mt.query)}“` : (MEDIATHEK_PRESETS.find((p) => p.id === mt.activePreset)?.label || "Aktuelle Sendungen")}
+      </h3>
+      <span class="section-sub">
+        ${mt.loading ? "Suche läuft…" : `${mt.items.length} angezeigt${mt.totalResults > mt.items.length ? ` von ${mt.totalResults.toLocaleString("de-DE")} Treffern` : ""}${mt.searchTimeMs ? ` • ${mt.searchTimeMs} ms` : ""}`}
+      </span>
+    </div>
+
+    ${mt.error ? `<div class="info-banner" style="border-color:var(--live);color:#fca5a5;">⚠️ ${esc(mt.error)}</div>` : ""}
+
+    ${mt.loading && mt.items.length === 0
+      ? `<div class="loading-state" style="padding:48px 20px;"><div class="spinner"></div><p>Durchsuche ARD &amp; ZDF Mediathek…</p></div>`
+      : mt.items.length === 0
+        ? `<div class="empty-state">Keine Mediathek-Sendungen für diese Filter gefunden. Versuche einen kürzeren Suchbegriff oder wähle unter <strong>⚙ Filter</strong> eine andere Laufzeit.</div>`
+        : `${mt.viewMode === "list"
+            ? renderMediathekList(mt.items)
+            : `<div class="cards-grid">${mt.items.map(renderMediathekCard).join("")}</div>`}
+           ${mt.hasMore ? `
+             <div class="mt-load-more-wrap">
+               <button type="button" class="btn btn-secondary" id="mt-load-more" ${mt.loading ? "disabled" : ""}>
+                 ${mt.loading ? "Lade weitere…" : "Weitere Sendungen laden ↓"}
+               </button>
+             </div>
+           ` : ""}`}
+  `;
+}
+
+function openMediathekModal(item, showPlayer = false) {
+  const modal = document.getElementById("detail-modal");
+  const body = document.getElementById("modal-body");
+  const saved = isSaved(item.id);
+
+  body.innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+      <span class="channel-pill" style="background:${esc(item.channelColor)}">${esc(item.channelLabel)}</span>
+      <span class="time-label">${esc(item.dateText)} • ${esc(item.durationText)}${item.isHd ? " • HD" : ""}</span>
+    </div>
+    ${item.topic ? `<div class="mt-card-topic" style="margin-bottom:4px;">${esc(item.topic)}</div>` : ""}
+    <h2 id="modal-title" class="modal-heading">${esc(item.title)}</h2>
+
+    ${showPlayer && item.streamUrl ? `
+      <div class="mt-player-wrap">
+        <video class="mt-player-video" controls autoplay playsinline preload="metadata" src="${esc(item.streamUrl)}">
+          Dein Browser unterstützt das Video-Format nicht.
+        </video>
+      </div>
+    ` : ""}
+
+    <p class="modal-desc">${esc(item.desc || "Keine ausführliche Beschreibung in der Mediathek hinterlegt.")}</p>
+
+    <div class="modal-actions">
+      ${item.streamUrl && !showPlayer ? `<button type="button" class="btn btn-primary" id="mt-modal-play">▶ Direkt hier abspielen${item.isHd ? " (HD)" : ""}</button>` : ""}
+      <a class="btn ${showPlayer || !item.streamUrl ? "btn-primary" : "btn-secondary"}" href="${esc(item.webUrl)}" target="_blank" rel="noopener">In ${esc(item.family)} Mediathek ↗</a>
+      <button type="button" class="btn btn-secondary" id="mt-modal-save">${saved ? "★ Gemerkt" : "☆ Merken"}</button>
+      ${item.topic ? `<button type="button" class="btn btn-secondary" id="mt-modal-series">🔍 Alle Folgen „${esc(item.topic.slice(0, 24))}“</button>` : ""}
+      ${item.streamUrl ? `<a class="btn btn-secondary" href="${esc(item.streamUrl)}" target="_blank" rel="noopener" download>⬇ HD-Stream</a>` : ""}
+    </div>
+  `;
+
+  modal.classList.remove("hidden");
+
+  document.getElementById("mt-modal-play")?.addEventListener("click", () => {
+    openMediathekModal(item, true);
+  });
+
+  document.getElementById("mt-modal-save")?.addEventListener("click", () => {
+    toggleWatchlist({
+      id: item.id,
+      title: item.title,
+      subtitle: `${item.channelLabel} Mediathek • ${item.topic || item.durationText}`,
+      desc: item.desc,
+      channelName: `${item.channelLabel} Mediathek`,
+      channelColor: item.channelColor,
+      genre: item.durationText,
+      mediathek: item.webUrl
+    });
+    openMediathekModal(item, showPlayer);
+  });
+
+  document.getElementById("mt-modal-series")?.addEventListener("click", () => {
+    modal.classList.add("hidden");
+    const mt = state.mediathek;
+    mt.query = item.topic;
+    mt.searchScope = "topic";
+    mt.duration = "all";
+    mt.activePreset = "";
+    rememberMediathekQuery(item.topic);
+    switchView("mediathek");
+    runMediathekSearch();
+  });
+}
+
 function renderWatchlistView() {
   const items = state.watchlist.slice().sort((a, b) => (a.start || "9999").localeCompare(b.start || "9999"));
   return `
@@ -1744,6 +2112,8 @@ function renderActiveView() {
     root.innerHTML = renderForYouView();
   } else if (state.activeView === "tv") {
     root.innerHTML = renderTvView();
+  } else if (state.activeView === "mediathek") {
+    root.innerHTML = renderMediathekView();
   } else if (state.activeView === "football") {
     root.innerHTML = renderFootballView();
   } else if (state.activeView === "netflix") {
@@ -2146,6 +2516,152 @@ function bindViewEvents() {
     });
   });
 
+  // Bridge from global search → ARD & ZDF Mediathek
+  root.querySelector("#jump-search-mediathek")?.addEventListener("click", () => {
+    const q = state.searchQuery.trim();
+    const gInput = document.getElementById("global-search");
+    if (gInput) gInput.value = "";
+    document.getElementById("clear-search")?.classList.add("hidden");
+    state.searchQuery = "";
+    state.mediathek.query = q;
+    state.mediathek.activePreset = "";
+    state.mediathek.duration = "all";
+    rememberMediathekQuery(q);
+    switchView("mediathek");
+    runMediathekSearch();
+  });
+
+  // Mediathek Events
+  const mt = state.mediathek;
+  root.querySelector("#mt-search-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    clearTimeout(mtDebounceTimer);
+    mt.query = root.querySelector("#mt-search-input")?.value.trim() || "";
+    mt.activePreset = "";
+    if (mt.query) {
+      mt.duration = mt.duration === "long30" ? "all" : mt.duration;
+      rememberMediathekQuery(mt.query);
+    }
+    runMediathekSearch();
+  });
+
+  root.querySelector("#mt-search-input")?.addEventListener("input", (e) => {
+    mt.query = e.target.value;
+    mt.activePreset = "";
+    clearTimeout(mtDebounceTimer);
+    mtDebounceTimer = setTimeout(() => {
+      if (mt.query.trim().length >= 2 || mt.query.trim().length === 0) {
+        runMediathekSearch();
+      }
+    }, 340);
+  });
+
+  root.querySelector("#mt-clear-query")?.addEventListener("click", () => {
+    mt.query = "";
+    mt.activePreset = "fresh";
+    mt.duration = "long30";
+    runMediathekSearch();
+  });
+
+  root.querySelector("#mt-toggle-filters")?.addEventListener("click", () => {
+    mt.filtersOpen = !mt.filtersOpen;
+    renderActiveView();
+  });
+
+  root.querySelectorAll("[data-mt-recent]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      mt.query = btn.dataset.mtRecent;
+      mt.activePreset = "";
+      mt.duration = "all";
+      runMediathekSearch();
+    });
+  });
+
+  root.querySelectorAll("[data-mt-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const p = MEDIATHEK_PRESETS.find((x) => x.id === btn.dataset.mtPreset);
+      if (!p) return;
+      mt.activePreset = p.id;
+      mt.query = p.query;
+      mt.group = p.group;
+      mt.singleChannel = "";
+      mt.duration = p.duration;
+      mt.sort = p.sort;
+      mt.searchScope = "all";
+      runMediathekSearch();
+    });
+  });
+
+  root.querySelectorAll("[data-mt-group]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      mt.group = btn.dataset.mtGroup;
+      mt.singleChannel = "";
+      runMediathekSearch();
+    });
+  });
+
+  root.querySelector("#mt-single-channel")?.addEventListener("change", (e) => {
+    mt.singleChannel = e.target.value;
+    runMediathekSearch();
+  });
+  root.querySelector("#mt-duration")?.addEventListener("change", (e) => {
+    mt.duration = e.target.value;
+    runMediathekSearch();
+  });
+  root.querySelector("#mt-timeframe")?.addEventListener("change", (e) => {
+    mt.timeframe = e.target.value;
+    runMediathekSearch();
+  });
+  root.querySelector("#mt-scope")?.addEventListener("change", (e) => {
+    mt.searchScope = e.target.value;
+    runMediathekSearch();
+  });
+  root.querySelector("#mt-sort")?.addEventListener("change", (e) => {
+    mt.sort = e.target.value;
+    runMediathekSearch();
+  });
+  root.querySelector("#mt-accessible")?.addEventListener("change", (e) => {
+    mt.includeAccessible = e.target.checked;
+    runMediathekSearch();
+  });
+
+  root.querySelectorAll("[data-mt-viewmode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      mt.viewMode = btn.dataset.mtViewmode;
+      localStorage.setItem(STORAGE_KEYS.mediathekViewMode, mt.viewMode);
+      renderActiveView();
+    });
+  });
+
+  root.querySelector("#mt-load-more")?.addEventListener("click", () => {
+    runMediathekSearch({ append: true });
+  });
+
+  root.querySelectorAll("[data-mt-open]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const item = mt.items.find((x) => x.id === el.dataset.mtOpen);
+      if (item) openMediathekModal(item, false);
+    });
+  });
+
+  root.querySelectorAll("[data-mt-save]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const item = mt.items.find((x) => x.id === btn.dataset.mtSave);
+      if (!item) return;
+      toggleWatchlist({
+        id: item.id,
+        title: item.title,
+        subtitle: `${item.channelLabel} Mediathek • ${item.topic || item.durationText}`,
+        desc: item.desc,
+        channelName: `${item.channelLabel} Mediathek`,
+        channelColor: item.channelColor,
+        genre: item.durationText,
+        mediathek: item.webUrl
+      });
+    });
+  });
+
   // Football & Netflix filters
   root.querySelectorAll("[data-fb-filter]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -2540,6 +3056,9 @@ function switchView(view) {
     el.classList.toggle("active", el.dataset.view === view);
   });
   renderActiveView();
+  if (view === "mediathek" && !state.mediathek.loadedOnce && !state.mediathek.loading) {
+    runMediathekSearch();
+  }
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -2568,9 +3087,17 @@ function initEvents() {
 
   // Modals close
   const detailModal = document.getElementById("detail-modal");
-  document.getElementById("modal-close").addEventListener("click", () => detailModal.classList.add("hidden"));
+  const closeDetailModal = () => {
+    detailModal.querySelectorAll("video").forEach((v) => {
+      try { v.pause(); v.removeAttribute("src"); v.load(); } catch {}
+    });
+    const bodyEl = document.getElementById("modal-body");
+    if (bodyEl) bodyEl.innerHTML = "";
+    detailModal.classList.add("hidden");
+  };
+  document.getElementById("modal-close").addEventListener("click", closeDetailModal);
   detailModal.addEventListener("click", (e) => {
-    if (e.target === detailModal) detailModal.classList.add("hidden");
+    if (e.target === detailModal) closeDetailModal();
   });
 
   const chModal = document.getElementById("channels-modal");
@@ -2628,7 +3155,7 @@ function initEvents() {
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      detailModal.classList.add("hidden");
+      closeDetailModal();
       chModal.classList.add("hidden");
       calModal?.classList.add("hidden");
       if (state.netflixRefreshOpen) {

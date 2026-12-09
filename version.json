@@ -1,6 +1,6 @@
 {
-  "version": "1.6.3",
+  "version": "1.7.0",
   "buildDate": "2026-12-09",
   "name": "Personal-TV",
-  "notes": "Fußball-Zentrale jetzt umschaltbar zwischen Karten & kompakter Spieltags-Liste + Spiele von gestern automatisch ausgeblendet"
+  "notes": "Neu: Vollständige ARD & ZDF Mediathek integriert – unabhängig von Netflix & lokalen Sendern, mit Live-Volltextsuche (>200.000 Sendungen), Profi-Filtern, Themen-Welten, Karten/Liste & eingebautem HD-Player"
 }

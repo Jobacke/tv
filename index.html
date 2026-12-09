@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=1.6.3" />
+  <link rel="stylesheet" href="./styles.css?v=1.7.0" />
 </head>
 <body>
   <header class="app-header">
@@ -23,7 +23,7 @@
         <div class="brand-text">
           <div class="brand-row">
             <h1>Personal-TV</h1>
-            <button type="button" class="version-badge" id="header-version" title="Tippen zum Prüfen &amp; Laden neuer Versionen">v1.6.3</button>
+            <button type="button" class="version-badge" id="header-version" title="Tippen zum Prüfen &amp; Laden neuer Versionen">v1.7.0</button>
             <button type="button" class="device-badge" id="header-device-badge" title="Gerätename ändern"></button>
           </div>
           <p class="brand-sub" id="data-freshness">Heute + 14 Tage • Free-TV, Fußball &amp; Netflix</p>
@@ -47,6 +47,7 @@
 
     <nav class="desktop-nav" aria-label="Hauptnavigation">
       <button class="nav-tab active" data-view="tv">📺 Free-TV &amp; Programm</button>
+      <button class="nav-tab" data-view="mediathek">🏛️ Mediathek</button>
       <button class="nav-tab" data-view="netflix">🎬 Netflix</button>
       <button class="nav-tab" data-view="watchlist">🔖 Merkliste <span class="nav-pill amber" id="nav-watchlist-count">0</span></button>
       <button class="nav-tab" data-view="football">⚽ Fußball <span class="nav-pill" id="nav-football-count">0</span></button>
@@ -75,7 +76,7 @@
   <footer class="app-footer">
     <div class="footer-inner">
       <div>
-        <strong>Personal-TV</strong> <button type="button" class="version-badge small" id="footer-version" title="Tippen zum Prüfen &amp; Laden neuer Versionen">v1.6.3</button>
+        <strong>Personal-TV</strong> <button type="button" class="version-badge small" id="footer-version" title="Tippen zum Prüfen &amp; Laden neuer Versionen">v1.7.0</button>
         <span class="footer-sep">•</span>
         <span id="footer-meta">Daten werden geladen…</span>
         <span class="footer-sep">•</span>
@@ -83,7 +84,7 @@
         <button type="button" class="footer-check-btn" id="footer-update-check">Auf Update prüfen</button>
       </div>
       <div class="footer-sources">
-        Quellen: Free-TV &amp; Sky/DAZN EPG • OpenLigaDB (BL &amp; UCL) • Netflix Tudum DE
+        Quellen: Free-TV &amp; Sky/DAZN EPG • ARD &amp; ZDF Mediathek • OpenLigaDB (BL &amp; UCL) • Netflix Tudum DE
       </div>
     </div>
   </footer>
@@ -93,6 +94,10 @@
     <button class="mob-tab active" data-view="tv">
       <span class="mob-ico">📺</span>
       <span>TV</span>
+    </button>
+    <button class="mob-tab" data-view="mediathek">
+      <span class="mob-ico">🏛️</span>
+      <span>Mediathek</span>
     </button>
     <button class="mob-tab" data-view="netflix">
       <span class="mob-ico">🎬</span>
@@ -221,6 +226,6 @@
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=1.6.3"></script>
+  <script type="module" src="./app.js?v=1.7.0"></script>
 </body>
 </html>
