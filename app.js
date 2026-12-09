@@ -25,9 +25,9 @@ import {
   MEDIATHEK_PRESETS,
   MEDIATHEK_ALL_CATALOG_PRESETS,
   searchMediathek
-} from "./mediathek-engine.js?v=1.7.8";
+} from "./mediathek-engine.js?v=1.7.9";
 
-const APP_VERSION = "1.7.8";
+const APP_VERSION = "1.7.9";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -2154,9 +2154,6 @@ function renderMediathekView() {
           <button type="button" class="icon-clear ${mt.query ? "" : "hidden"}" id="mt-clear-query" aria-label="Suche leeren">✕</button>
         </div>
         <button type="submit" class="btn btn-primary">Suchen</button>
-        <button type="button" class="btn btn-secondary" id="mt-toggle-filters">
-          ⚙ Filter${activeFilterCount ? ` (${activeFilterCount})` : ""} ${mt.filtersOpen ? "▴" : "▾"}
-        </button>
       </form>
 
       ${mt.recentQueries.length ? `
@@ -2222,62 +2219,60 @@ function renderMediathekView() {
         `).join("")}
       </div>
 
-      ${mt.filtersOpen ? `
-        <div class="mt-select-grid" style="padding-top:8px;border-top:1px solid var(--border);">
-          <label class="mt-select-pill">
-            <span>Sender:</span>
-            <select id="mt-single-channel">
-              ${MEDIATHEK_SINGLE_CHANNELS.map((c) => `<option value="${esc(c.id)}" ${mt.singleChannel === c.id ? "selected" : ""}>${esc(c.label)}</option>`).join("")}
-            </select>
-          </label>
+      <div class="mt-select-grid" style="padding-top:8px;border-top:1px solid var(--border);">
+        <label class="mt-select-pill">
+          <span>Sender:</span>
+          <select id="mt-single-channel">
+            ${MEDIATHEK_SINGLE_CHANNELS.map((c) => `<option value="${esc(c.id)}" ${mt.singleChannel === c.id ? "selected" : ""}>${esc(c.label)}</option>`).join("")}
+          </select>
+        </label>
 
-          <label class="mt-select-pill">
-            <span>Laufzeit:</span>
-            <select id="mt-duration">
-              <option value="all" ${mt.duration === "all" ? "selected" : ""}>Alle (> 2 Min.)</option>
-              <option value="short" ${mt.duration === "short" ? "selected" : ""}>Kurz (1–15 Min.)</option>
-              <option value="medium" ${mt.duration === "medium" ? "selected" : ""}>Mittel (15–45 Min.)</option>
-              <option value="long30" ${mt.duration === "long30" ? "selected" : ""}>Ab 30 Min.</option>
-              <option value="long45" ${mt.duration === "long45" ? "selected" : ""}>Ab 45 Min.</option>
-              <option value="film75" ${mt.duration === "film75" ? "selected" : ""}>Spielfilm (> 75 Min.)</option>
-            </select>
-          </label>
+        <label class="mt-select-pill">
+          <span>Laufzeit:</span>
+          <select id="mt-duration">
+            <option value="all" ${mt.duration === "all" ? "selected" : ""}>Alle</option>
+            <option value="short" ${mt.duration === "short" ? "selected" : ""}>1–15 Min.</option>
+            <option value="medium" ${mt.duration === "medium" ? "selected" : ""}>15–45 Min.</option>
+            <option value="long30" ${mt.duration === "long30" ? "selected" : ""}>Ab 30 Min.</option>
+            <option value="long45" ${mt.duration === "long45" ? "selected" : ""}>Ab 45 Min.</option>
+            <option value="film75" ${mt.duration === "film75" ? "selected" : ""}>Film &gt; 75 Min.</option>
+          </select>
+        </label>
 
-          <label class="mt-select-pill">
-            <span>Zeitraum:</span>
-            <select id="mt-timeframe">
-              <option value="all" ${mt.timeframe === "all" ? "selected" : ""}>Alle Zeiträume</option>
-              <option value="2d" ${mt.timeframe === "2d" ? "selected" : ""}>Heute &amp; Gestern</option>
-              <option value="7d" ${mt.timeframe === "7d" ? "selected" : ""}>Letzte 7 Tage</option>
-              <option value="30d" ${mt.timeframe === "30d" ? "selected" : ""}>Letzte 30 Tage</option>
-              <option value="365d" ${mt.timeframe === "365d" ? "selected" : ""}>Letztes Jahr</option>
-            </select>
-          </label>
+        <label class="mt-select-pill">
+          <span>Zeitraum:</span>
+          <select id="mt-timeframe">
+            <option value="all" ${mt.timeframe === "all" ? "selected" : ""}>Alle</option>
+            <option value="2d" ${mt.timeframe === "2d" ? "selected" : ""}>48 Std.</option>
+            <option value="7d" ${mt.timeframe === "7d" ? "selected" : ""}>7 Tage</option>
+            <option value="30d" ${mt.timeframe === "30d" ? "selected" : ""}>30 Tage</option>
+            <option value="365d" ${mt.timeframe === "365d" ? "selected" : ""}>1 Jahr</option>
+          </select>
+        </label>
 
-          <label class="mt-select-pill">
-            <span>Suchbereich:</span>
-            <select id="mt-scope">
-              <option value="all" ${mt.searchScope === "all" ? "selected" : ""}>Überall (Titel, Reihe &amp; Text)</option>
-              <option value="title" ${mt.searchScope === "title" ? "selected" : ""}>Nur Titel &amp; Sendung</option>
-              <option value="topic" ${mt.searchScope === "topic" ? "selected" : ""}>Nur Sendereihe / Thema</option>
-            </select>
-          </label>
+        <label class="mt-select-pill">
+          <span>Suche:</span>
+          <select id="mt-scope">
+            <option value="all" ${mt.searchScope === "all" ? "selected" : ""}>Überall</option>
+            <option value="title" ${mt.searchScope === "title" ? "selected" : ""}>Titel &amp; Reihe</option>
+            <option value="topic" ${mt.searchScope === "topic" ? "selected" : ""}>Nur Reihe</option>
+          </select>
+        </label>
 
-          <label class="mt-select-pill">
-            <span>Sortierung:</span>
-            <select id="mt-sort">
-              <option value="timestamp_desc" ${mt.sort === "timestamp_desc" ? "selected" : ""}>Neueste zuerst</option>
-              <option value="timestamp_asc" ${mt.sort === "timestamp_asc" ? "selected" : ""}>Älteste zuerst</option>
-              <option value="duration_desc" ${mt.sort === "duration_desc" ? "selected" : ""}>Längste zuerst</option>
-              <option value="duration_asc" ${mt.sort === "duration_asc" ? "selected" : ""}>Kürzeste zuerst</option>
-            </select>
-          </label>
+        <label class="mt-select-pill">
+          <span>Sortierung:</span>
+          <select id="mt-sort">
+            <option value="timestamp_desc" ${mt.sort === "timestamp_desc" ? "selected" : ""}>Neueste</option>
+            <option value="timestamp_asc" ${mt.sort === "timestamp_asc" ? "selected" : ""}>Älteste</option>
+            <option value="duration_desc" ${mt.sort === "duration_desc" ? "selected" : ""}>Längste</option>
+            <option value="duration_asc" ${mt.sort === "duration_asc" ? "selected" : ""}>Kürzeste</option>
+          </select>
+        </label>
 
-          ${activeFilterCount > 0 ? `
-            <button type="button" class="mini-btn" id="mt-reset-filters" title="Alle Filter auf Standard zurücksetzen">↺ Filter zurücksetzen</button>
-          ` : ""}
-        </div>
-      ` : ""}
+        ${activeFilterCount > 0 ? `
+          <button type="button" class="mini-btn" id="mt-reset-filters" title="Alle Filter auf Standard zurücksetzen">↺ Reset</button>
+        ` : ""}
+      </div>
     </div>
 
     <div id="mt-results-region">

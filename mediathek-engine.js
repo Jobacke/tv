@@ -34,14 +34,14 @@ export const MEDIATHEK_GROUPS = {
 };
 
 export const MEDIATHEK_SINGLE_CHANNELS = [
-  { id: "", label: "Alle Sender der Gruppe" },
+  { id: "", label: "Alle Sender" },
   { id: "ARD", label: "Das Erste (ARD)" },
   { id: "ZDF", label: "ZDF" },
   { id: "ZDFneo", label: "ZDFneo" },
   { id: "ZDFinfo", label: "ZDFinfo" },
   { id: "ONE", label: "ONE (ARD)" },
   { id: "ARD-alpha", label: "ARD-alpha" },
-  { id: "BR", label: "BR (Bayerischer Rundfunk)" },
+  { id: "BR", label: "BR" },
   { id: "WDR", label: "WDR" },
   { id: "NDR", label: "NDR" },
   { id: "SWR", label: "SWR" },

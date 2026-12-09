@@ -1,6 +1,6 @@
 {
-  "version": "1.7.8",
+  "version": "1.7.9",
   "buildDate": "2026-12-09",
   "name": "Personal-TV",
-  "notes": "Rubriken-Feinschliff: Button heißt jetzt „+/- Rubrik“, kompakteres Eingabefeld & klarer Button „✎ Vorschlagsliste (XX)“"
+  "notes": "Mediathek-Filter dauerhaft sichtbar (kein Auf-/Zuklappen mehr) & auf dem Mac kompakt in einer einzigen Zeile"
 }

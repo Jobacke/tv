@@ -2557,20 +2557,27 @@ html, body {
 .mt-select-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .mt-select-grid {
+    flex-wrap: nowrap;
+  }
 }
 
 .mt-select-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 4px 10px;
-  font-size: 0.78rem;
+  padding: 4px 9px;
+  font-size: 0.75rem;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .mt-select-pill select {
@@ -2578,7 +2585,7 @@ html, body {
   border: none;
   color: var(--text);
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: 0.77rem;
   font-weight: 700;
   cursor: pointer;
   outline: none;
