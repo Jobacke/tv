@@ -1,6 +1,6 @@
 {
-  "version": "1.7.3",
+  "version": "1.7.4",
   "buildDate": "2026-12-09",
   "name": "Personal-TV",
-  "notes": "Mediathek-Filter angepasst: „Neu (> 30 Min.)“ entfernt, dafür neu: 🎨 Kultur, 🎻 Klassik & 🎶 Konzerte als eigene Themen-Welten"
+  "notes": "Mediathek-Suchgruppen frei anpassbar: Dropdown mit 24 festen Rubriken + eigene Rubriken anlegen + vorhandene Suchgruppen per × entfernen; „Barrierefreie Fassungen“-Checkbox entfernt"
 }

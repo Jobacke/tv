@@ -23,10 +23,11 @@ import {
   MEDIATHEK_GROUPS,
   MEDIATHEK_SINGLE_CHANNELS,
   MEDIATHEK_PRESETS,
+  MEDIATHEK_ALL_CATALOG_PRESETS,
   searchMediathek
-} from "./mediathek-engine.js?v=1.7.3";
+} from "./mediathek-engine.js?v=1.7.4";
 
-const APP_VERSION = "1.7.3";
+const APP_VERSION = "1.7.4";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -38,6 +39,7 @@ const STORAGE_KEYS = {
   footballViewMode: "tvk_fb_viewmode_v1",
   mediathekViewMode: "tvk_mt_viewmode_v1",
   mediathekRecent: "tvk_mt_recent_v1",
+  mediathekPresets: "tvk_mt_presets_v1",
   netflixProfiles: "tvk_nf_profiles_v1",
   netflixActiveProfile: "tvk_nf_active_profile_v1",
   deviceName: "tvk_device_name_v1",
@@ -78,10 +80,11 @@ const state = {
     duration: "all",
     timeframe: "all",
     sort: "timestamp_desc",
-    includeAccessible: false,
     activePreset: "",
     viewMode: localStorage.getItem(STORAGE_KEYS.mediathekViewMode) === "list" ? "list" : "cards",
     filtersOpen: false,
+    managePresetsOpen: false,
+    presetConfig: loadJson(STORAGE_KEYS.mediathekPresets, null),
     items: [],
     totalResults: 0,
     searchTimeMs: 0,
@@ -1777,6 +1780,44 @@ function buildMediathekWatchlistItem(item) {
   };
 }
 
+function getMediathekPresetConfig() {
+  const mt = state.mediathek;
+  if (!mt.presetConfig || !Array.isArray(mt.presetConfig.activeIds)) {
+    mt.presetConfig = {
+      activeIds: MEDIATHEK_PRESETS.map((p) => p.id),
+      customPresets: []
+    };
+  }
+  return mt.presetConfig;
+}
+
+function saveMediathekPresetConfig() {
+  const cfg = getMediathekPresetConfig();
+  localStorage.setItem(STORAGE_KEYS.mediathekPresets, JSON.stringify(cfg));
+}
+
+function getAllAvailableMediathekPresets() {
+  const cfg = getMediathekPresetConfig();
+  return [...MEDIATHEK_ALL_CATALOG_PRESETS, ...(cfg.customPresets || [])];
+}
+
+function getActiveMediathekPresets() {
+  const cfg = getMediathekPresetConfig();
+  const byId = new Map(getAllAvailableMediathekPresets().map((p) => [p.id, p]));
+  return cfg.activeIds.map((id) => byId.get(id)).filter(Boolean);
+}
+
+function getAddableMediathekCatalogPresets() {
+  const cfg = getMediathekPresetConfig();
+  const activeSet = new Set(cfg.activeIds);
+  return MEDIATHEK_ALL_CATALOG_PRESETS.filter((p) => !activeSet.has(p.id));
+}
+
+function findMediathekPresetById(id) {
+  if (!id) return null;
+  return getAllAvailableMediathekPresets().find((p) => p.id === id) || null;
+}
+
 function renderMediathekResultsHtml() {
   const mt = state.mediathek;
   const qClean = mt.query.trim();
@@ -1788,7 +1829,7 @@ function renderMediathekResultsHtml() {
       <h3 class="section-title">
         ${qClean
           ? `${mt.searchScope === "topic" ? "Sendereihe" : "Treffer für"} „${esc(qClean)}“`
-          : (MEDIATHEK_PRESETS.find((p) => p.id === mt.activePreset)?.label || "Aktuelle Sendungen")}
+          : (findMediathekPresetById(mt.activePreset)?.label || "Aktuelle Sendungen")}
       </h3>
       <span class="section-sub">
         ${(() => {
@@ -1895,7 +1936,7 @@ async function runMediathekSearch({ append = false } = {}) {
     updateMediathekResultsOnly();
   }
 
-  const activePresetObj = mt.activePreset ? MEDIATHEK_PRESETS.find((p) => p.id === mt.activePreset) : null;
+  const activePresetObj = findMediathekPresetById(mt.activePreset);
   const presetTopics = activePresetObj?.topics && !mt.query.trim() ? activePresetObj.topics : null;
   const presetTopicFields = activePresetObj?.topicFields || null;
 
@@ -1910,7 +1951,7 @@ async function runMediathekSearch({ append = false } = {}) {
       duration: mt.duration,
       timeframe: mt.timeframe,
       sort: mt.sort,
-      includeAccessible: mt.includeAccessible,
+      includeAccessible: false,
       offset: mt.offset,
       size: 36
     });
@@ -1993,13 +2034,14 @@ function renderMediathekList(items) {
 
 function renderMediathekView() {
   const mt = state.mediathek;
+  const activePresets = getActiveMediathekPresets();
+  const addablePresets = getAddableMediathekCatalogPresets();
   const activeFilterCount =
     (mt.singleChannel ? 1 : 0) +
     (mt.duration !== "all" ? 1 : 0) +
     (mt.timeframe !== "all" ? 1 : 0) +
     (mt.searchScope !== "all" ? 1 : 0) +
-    (mt.sort !== "timestamp_desc" ? 1 : 0) +
-    (mt.includeAccessible ? 1 : 0);
+    (mt.sort !== "timestamp_desc" ? 1 : 0);
 
   return `
     <section class="mt-hero-bar">
@@ -2042,12 +2084,37 @@ function renderMediathekView() {
       ` : ""}
 
       <div class="mt-presets-row">
-        ${MEDIATHEK_PRESETS.map((p) => `
-          <button type="button" class="pill-btn ${mt.activePreset === p.id ? "active" : ""}" data-mt-preset="${p.id}" title="${esc(p.desc)}">
-            ${esc(p.label)}
-          </button>
+        ${activePresets.map((p) => `
+          <span class="mt-preset-chip">
+            <button type="button" class="pill-btn ${mt.activePreset === p.id ? "active" : ""}" data-mt-preset="${esc(p.id)}" title="${esc(p.desc || p.label)}">
+              ${esc(p.label)}
+              ${mt.managePresetsOpen ? `<span class="mt-preset-del" data-mt-remove-preset="${esc(p.id)}" title="Suchgruppe entfernen" role="button" aria-label="Entfernen">×</span>` : ""}
+            </button>
+          </span>
         `).join("")}
+        <button type="button" class="pill-btn mt-preset-manage-btn ${mt.managePresetsOpen ? "active" : ""}" id="mt-toggle-manage-presets" title="Suchgruppen hinzufügen oder entfernen">
+          ${mt.managePresetsOpen ? "✓ Fertig" : "+ / ✎ Rubriken"}
+        </button>
       </div>
+
+      ${mt.managePresetsOpen ? `
+        <div class="mt-preset-manager">
+          <label class="mt-select-pill">
+            <span>Rubrik hinzufügen:</span>
+            <select id="mt-add-preset-select">
+              <option value="">— Feste Rubrik wählen (${addablePresets.length}) —</option>
+              ${addablePresets.map((p) => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join("")}
+            </select>
+          </label>
+
+          <form class="mt-preset-custom-form" id="mt-custom-preset-form">
+            <input type="text" id="mt-custom-preset-input" class="mt-preset-custom-input" placeholder="Nicht dabei? Eigene Rubrik (z. B. Jazz, Alpen)…" autocomplete="off" />
+            <button type="submit" class="mini-btn saved">+ Hinzufügen</button>
+          </form>
+
+          <button type="button" class="mini-btn" id="mt-presets-reset" title="Standard-Rubriken wiederherstellen">↺ Standard</button>
+        </div>
+      ` : ""}
     </section>
 
     <div class="mt-filters-panel">
@@ -2106,11 +2173,6 @@ function renderMediathekView() {
               <option value="duration_desc" ${mt.sort === "duration_desc" ? "selected" : ""}>Längste zuerst</option>
               <option value="duration_asc" ${mt.sort === "duration_asc" ? "selected" : ""}>Kürzeste zuerst</option>
             </select>
-          </label>
-
-          <label class="mt-check-pill">
-            <input type="checkbox" id="mt-accessible" ${mt.includeAccessible ? "checked" : ""} />
-            <span>Barrierefreie Fassungen (AD/DGS)</span>
           </label>
 
           ${activeFilterCount > 0 ? `
@@ -2738,9 +2800,97 @@ function bindViewEvents() {
     });
   });
 
+  root.querySelector("#mt-toggle-manage-presets")?.addEventListener("click", () => {
+    mt.managePresetsOpen = !mt.managePresetsOpen;
+    renderActiveView();
+  });
+
+  root.querySelectorAll("[data-mt-remove-preset]").forEach((del) => {
+    del.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const id = del.dataset.mtRemovePreset;
+      const cfg = getMediathekPresetConfig();
+      const removed = findMediathekPresetById(id);
+      cfg.activeIds = cfg.activeIds.filter((x) => x !== id);
+      if (removed?.isCustom) {
+        cfg.customPresets = (cfg.customPresets || []).filter((x) => x.id !== id);
+      }
+      saveMediathekPresetConfig();
+      if (mt.activePreset === id) {
+        mt.activePreset = "";
+        mt.query = "";
+        mt.duration = "all";
+        renderActiveView();
+        runMediathekSearch();
+      } else {
+        renderActiveView();
+      }
+      showToast(`Rubrik entfernt${removed ? `: ${removed.label}` : ""}`);
+    });
+  });
+
+  root.querySelector("#mt-add-preset-select")?.addEventListener("change", (e) => {
+    const id = e.target.value;
+    if (!id) return;
+    const cfg = getMediathekPresetConfig();
+    if (!cfg.activeIds.includes(id)) {
+      cfg.activeIds.push(id);
+      saveMediathekPresetConfig();
+    }
+    const added = findMediathekPresetById(id);
+    renderActiveView();
+    showToast(`Rubrik hinzugefügt${added ? `: ${added.label}` : ""}`);
+  });
+
+  root.querySelector("#mt-custom-preset-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const inp = root.querySelector("#mt-custom-preset-input");
+    const raw = (inp?.value || "").trim();
+    if (raw.length < 2) return;
+    const cfg = getMediathekPresetConfig();
+    // Prüfen, ob es schon eine passende Katalog-Rubrik gibt
+    const catalogMatch = MEDIATHEK_ALL_CATALOG_PRESETS.find((p) =>
+      p.label.toLowerCase().includes(raw.toLowerCase()) || p.id.toLowerCase() === raw.toLowerCase()
+    );
+    if (catalogMatch && !cfg.activeIds.includes(catalogMatch.id)) {
+      cfg.activeIds.push(catalogMatch.id);
+      saveMediathekPresetConfig();
+      renderActiveView();
+      showToast(`Rubrik hinzugefügt: ${catalogMatch.label}`);
+      return;
+    }
+    const customId = `custom_${raw.toLowerCase().replace(/[^a-z0-9äöüß]+/g, "_")}_${Date.now().toString(36).slice(-4)}`;
+    const customPreset = {
+      id: customId,
+      label: `🏷️ ${raw}`,
+      query: raw,
+      topics: null,
+      group: "all_public",
+      duration: "all",
+      sort: "timestamp_desc",
+      desc: `Eigene Suchgruppe für „${raw}“`,
+      isCustom: true
+    };
+    cfg.customPresets = [...(cfg.customPresets || []), customPreset];
+    cfg.activeIds.push(customId);
+    saveMediathekPresetConfig();
+    renderActiveView();
+    showToast(`Eigene Rubrik hinzugefügt: ${raw}`);
+  });
+
+  root.querySelector("#mt-presets-reset")?.addEventListener("click", () => {
+    state.mediathek.presetConfig = {
+      activeIds: MEDIATHEK_PRESETS.map((p) => p.id),
+      customPresets: []
+    };
+    saveMediathekPresetConfig();
+    renderActiveView();
+    showToast("Standard-Rubriken wiederhergestellt");
+  });
+
   root.querySelectorAll("[data-mt-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const p = MEDIATHEK_PRESETS.find((x) => x.id === btn.dataset.mtPreset);
+      const p = findMediathekPresetById(btn.dataset.mtPreset);
       if (!p) return;
       mt.activePreset = p.id;
       mt.query = p.query;
@@ -2759,7 +2909,7 @@ function bindViewEvents() {
       const nextGroup = btn.dataset.mtGroup;
       mt.group = nextGroup;
       mt.singleChannel = "";
-      const curPreset = MEDIATHEK_PRESETS.find((p) => p.id === mt.activePreset);
+      const curPreset = findMediathekPresetById(mt.activePreset);
       if (curPreset && !mt.query.trim() && curPreset.group !== nextGroup && (curPreset.group === "ard" || curPreset.group === "zdf") && (nextGroup === "ard" || nextGroup === "zdf")) {
         mt.activePreset = "";
       }
@@ -2793,18 +2943,12 @@ function bindViewEvents() {
     renderActiveView();
     runMediathekSearch();
   });
-  root.querySelector("#mt-accessible")?.addEventListener("change", (e) => {
-    mt.includeAccessible = e.target.checked;
-    renderActiveView();
-    runMediathekSearch();
-  });
   root.querySelector("#mt-reset-filters")?.addEventListener("click", () => {
     mt.singleChannel = "";
     mt.duration = "all";
     mt.timeframe = "all";
     mt.searchScope = "all";
     mt.sort = "timestamp_desc";
-    mt.includeAccessible = false;
     renderActiveView();
     runMediathekSearch();
   });

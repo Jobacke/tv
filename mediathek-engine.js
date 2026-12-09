@@ -180,6 +180,138 @@ export const MEDIATHEK_PRESETS = [
   }
 ];
 
+export const MEDIATHEK_EXTRA_PRESETS = [
+  {
+    id: "history",
+    label: "📜 Geschichte",
+    query: "",
+    topics: ["Terra X History", "ZDF-History", "Geschichte im Ersten", "Der Osten - Entdecke wo du lebst", "Zeitreise"],
+    topicFields: ["topic", "title"],
+    group: "all_public",
+    duration: "medium",
+    sort: "timestamp_desc",
+    desc: "Terra X History, ZDF-History, Geschichte im Ersten & Zeitgeschehen"
+  },
+  {
+    id: "science",
+    label: "🔬 Wissen & Technik",
+    query: "",
+    topics: ["Quarks", "nano", "Leschs Kosmos", "Scobel", "Planet Wissen", "Wissen"],
+    topicFields: ["topic", "title"],
+    group: "all_public",
+    duration: "all",
+    sort: "timestamp_desc",
+    desc: "Quarks, nano, Leschs Kosmos, Scobel & Planet Wissen"
+  },
+  {
+    id: "cooking",
+    label: "🍳 Kochen & Genuss",
+    query: "",
+    topics: ["Die Küchenschlacht", "Besseresser", "Land & Lecker", "Kochen", "Kulinarik"],
+    topicFields: ["topic", "title"],
+    group: "ard_zdf",
+    duration: "all",
+    sort: "timestamp_desc",
+    desc: "Die Küchenschlacht, Besseresser, Land & Lecker & Kulinarik"
+  },
+  {
+    id: "animals",
+    label: "🌿 Natur & Tiere",
+    query: "",
+    topics: ["Erlebnis Erde", "Expeditionen ins Tierreich", "Abenteuer Erde", "Wildes Deutschland", "Tier"],
+    topicFields: ["topic", "title"],
+    group: "all_public",
+    duration: "medium",
+    sort: "timestamp_desc",
+    desc: "Erlebnis Erde, Expeditionen ins Tierreich & Tierdokumentationen"
+  },
+  {
+    id: "truecrime",
+    label: "⚖️ True Crime & Justiz",
+    query: "",
+    topics: ["Aktenzeichen XY", "True Crime", "Kripo live", "Verbrechen"],
+    topicFields: ["topic", "title"],
+    group: "ard_zdf",
+    duration: "all",
+    sort: "timestamp_desc",
+    desc: "Aktenzeichen XY, True Crime, Kripo live & Justiz-Dokus"
+  },
+  {
+    id: "news_mag",
+    label: "📰 Nachrichten & Magazine",
+    query: "",
+    topics: ["tagesschau", "Tagesthemen", "heute journal", "Monitor", "Frontal", "Panorama", "Kontraste"],
+    group: "ard_zdf",
+    duration: "all",
+    sort: "timestamp_desc",
+    desc: "tagesschau, Tagesthemen, heute journal, Monitor, Frontal & Panorama"
+  },
+  {
+    id: "economy",
+    label: "💶 Wirtschaft & Verbraucher",
+    query: "",
+    topics: ["WISO", "Plusminus", "Marktcheck", "Markt", "Börse"],
+    group: "ard_zdf",
+    duration: "all",
+    sort: "timestamp_desc",
+    desc: "WISO, Plusminus, Marktcheck & Verbrauchermagazine"
+  },
+  {
+    id: "health",
+    label: "🩺 Gesundheit & Medizin",
+    query: "",
+    topics: ["Visite", "Hauptsache gesund", "Doc Esser", "Abenteuer Diagnose", "Gesundheit"],
+    topicFields: ["topic", "title"],
+    group: "ard_zdf",
+    duration: "all",
+    sort: "timestamp_desc",
+    desc: "Visite, Hauptsache gesund, Doc Esser & Abenteuer Diagnose"
+  },
+  {
+    id: "quiz",
+    label: "🧩 Quiz & Show",
+    query: "",
+    topics: ["Wer weiß denn sowas", "Gefragt - Gejagt", "Bares für Rares", "Quizduell"],
+    group: "ard_zdf",
+    duration: "all",
+    sort: "timestamp_desc",
+    desc: "Wer weiß denn sowas, Gefragt - Gejagt, Bares für Rares & Quizduell"
+  },
+  {
+    id: "opera",
+    label: "🎭 Oper & Theater",
+    query: "",
+    topics: ["Oper", "Ballett", "Theater", "Bühnen-Performance"],
+    topicFields: ["topic", "title"],
+    group: "all_public",
+    duration: "medium",
+    sort: "timestamp_desc",
+    desc: "Opern, Ballett, Theateraufführungen & Bühnenkunst"
+  },
+  {
+    id: "trains",
+    label: "🚂 Eisenbahn & Handwerk",
+    query: "",
+    topics: ["Eisenbahn-Romantik", "Handwerkskunst", "Wie geht das"],
+    group: "ard_zdf",
+    duration: "all",
+    sort: "timestamp_desc",
+    desc: "Eisenbahn-Romantik, Handwerkskunst & Technik-Reportagen"
+  },
+  {
+    id: "series",
+    label: "📺 Serien & Miniserien",
+    query: "Miniserie",
+    topics: null,
+    group: "ard_zdf",
+    duration: "medium",
+    sort: "timestamp_desc",
+    desc: "ARD & ZDF Serien-Highlights und Miniserien"
+  }
+];
+
+export const MEDIATHEK_ALL_CATALOG_PRESETS = [...MEDIATHEK_PRESETS, ...MEDIATHEK_EXTRA_PRESETS];
+
 const VARIANT_RX = /\((audiodeskription|gebärdensprache|klare sprache|originalversion|originalfassung|omu|hörfassung|mit untertiteln)\)|audiodeskription|gebärdensprache|\bAD\b\s*$/i;
 
 const responseCache = new Map();
