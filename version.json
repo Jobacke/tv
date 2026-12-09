@@ -1,6 +1,6 @@
 {
-  "version": "1.7.5",
+  "version": "1.7.6",
   "buildDate": "2026-12-09",
   "name": "Personal-TV",
-  "notes": "Modernes Rubriken-Design ohne extra Dropdown: eine schlanke Eingabezeile mit Smart-Vorschlägen, 1-Klick „+ Als Rubrik speichern“ aus jeder Suche, Entfernen per × & 2030-Platzhalterdaten gefiltert"
+  "notes": "Modernes Rubriken-UI ohne extra Dropdown (+ Als Rubrik speichern, Smart-Vorschläge, × Entfernen) + saubere Trennung: Aktuelle Sendungen ohne 2030-Platzhalter, Suche weiterhin inkl. Vorab-Folgen"
 }

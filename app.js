@@ -25,9 +25,9 @@ import {
   MEDIATHEK_PRESETS,
   MEDIATHEK_ALL_CATALOG_PRESETS,
   searchMediathek
-} from "./mediathek-engine.js?v=1.7.5";
+} from "./mediathek-engine.js?v=1.7.6";
 
-const APP_VERSION = "1.7.5";
+const APP_VERSION = "1.7.6";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",

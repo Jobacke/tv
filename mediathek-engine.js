@@ -528,8 +528,9 @@ export async function searchMediathek({
     queries,
     sortBy: needsClientTimeframeSort ? "timestamp" : (sortBy === "duration" ? "duration" : "timestamp"),
     sortOrder: needsClientTimeframeSort ? "desc" : (sortOrder === "asc" ? "asc" : "desc"),
-    // future: true ist entscheidend, damit auch „Vorab in der Mediathek“-Folgen (Online-First) gefunden werden!
-    future: true,
+    // Bei Suche & Themen-Welten future: true (findet auch „Vorab in der Mediathek“-Folgen),
+    // beim allgemeinen Stöbern („Aktuelle Sendungen“) future: false (verhindert 01.01.2030-Platzhalter!)
+    future: Boolean(cleanQuery || topicList),
     offset: needsClientTimeframeSort ? 0 : offset,
     size: needsClientTimeframeSort ? 150 : Math.min(80, Math.round(size * 1.6))
   };
@@ -557,9 +558,7 @@ export async function searchMediathek({
     : new Set((MEDIATHEK_GROUPS[group] || MEDIATHEK_GROUPS.ard_zdf).channels.map((c) => c.toUpperCase()));
 
   const rawResults = json.result?.results || [];
-  // Echte Vorab-Folgen liegen max. ~30 Tage in der Zukunft; kaputte Platzhalter wie 01.01.2030 beim Stöbern ausblenden!
-  const maxTimestamp = !cleanQuery && !topicList ? Math.floor(Date.now() / 1000) + 30 * 86400 : 0;
-  let items = cleanAndDeduplicate(rawResults, { includeAccessible, minTimestamp, maxTimestamp, allowedChannels });
+  let items = cleanAndDeduplicate(rawResults, { includeAccessible, minTimestamp, allowedChannels });
   if (needsClientTimeframeSort) {
     items = sortItemsClientSide(items, sort);
   }
