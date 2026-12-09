@@ -2434,12 +2434,74 @@ html, body {
 }
 
 .mt-preset-manage-btn {
-  border-style: dashed !important;
-  color: var(--text-muted);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(234, 88, 12, 0.22)) !important;
+  border: 1.5px solid rgba(245, 158, 11, 0.72) !important;
+  color: #fde68a !important;
+  font-weight: 700 !important;
+  padding: 7px 14px !important;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.16);
+}
+
+.mt-preset-manage-btn:hover {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.34), rgba(234, 88, 12, 0.32)) !important;
+  border-color: #fbbf24 !important;
+  color: #fff !important;
 }
 
 .mt-preset-manage-btn.active {
-  border-style: solid !important;
+  background: linear-gradient(135deg, #f59e0b, #ea580c) !important;
+  border-color: #fbbf24 !important;
+  color: #090b10 !important;
+}
+
+.mt-preset-pool-box {
+  width: 100%;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mt-preset-pool-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.mt-preset-pool-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mt-pool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 3px 6px 3px 10px;
+  font-size: 0.78rem;
+}
+
+.mt-pool-add-btn {
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px 2px 0;
+}
+
+.mt-pool-add-btn:hover {
+  color: #fbbf24;
 }
 
 .mt-preset-manager {

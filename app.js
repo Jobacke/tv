@@ -25,9 +25,9 @@ import {
   MEDIATHEK_PRESETS,
   MEDIATHEK_ALL_CATALOG_PRESETS,
   searchMediathek
-} from "./mediathek-engine.js?v=1.7.6";
+} from "./mediathek-engine.js?v=1.7.7";
 
-const APP_VERSION = "1.7.6";
+const APP_VERSION = "1.7.7";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -84,6 +84,7 @@ const state = {
     viewMode: localStorage.getItem(STORAGE_KEYS.mediathekViewMode) === "list" ? "list" : "cards",
     filtersOpen: false,
     managePresetsOpen: false,
+    managePoolOpen: false,
     presetConfig: loadJson(STORAGE_KEYS.mediathekPresets, null),
     items: [],
     totalResults: 0,
@@ -1780,14 +1781,21 @@ function buildMediathekWatchlistItem(item) {
   };
 }
 
+function stripLeadingEmoji(str = "") {
+  return String(str).replace(/^[^\p{L}\p{N}]+/u, "").trim();
+}
+
 function getMediathekPresetConfig() {
   const mt = state.mediathek;
   if (!mt.presetConfig || !Array.isArray(mt.presetConfig.activeIds)) {
     mt.presetConfig = {
       activeIds: MEDIATHEK_PRESETS.map((p) => p.id),
-      customPresets: []
+      customPresets: [],
+      deletedCatalogIds: []
     };
   }
+  if (!Array.isArray(mt.presetConfig.customPresets)) mt.presetConfig.customPresets = [];
+  if (!Array.isArray(mt.presetConfig.deletedCatalogIds)) mt.presetConfig.deletedCatalogIds = [];
   return mt.presetConfig;
 }
 
@@ -1798,7 +1806,11 @@ function saveMediathekPresetConfig() {
 
 function getAllAvailableMediathekPresets() {
   const cfg = getMediathekPresetConfig();
-  return [...MEDIATHEK_ALL_CATALOG_PRESETS, ...(cfg.customPresets || [])];
+  const deletedSet = new Set(cfg.deletedCatalogIds || []);
+  return [
+    ...MEDIATHEK_ALL_CATALOG_PRESETS.filter((p) => !deletedSet.has(p.id)),
+    ...(cfg.customPresets || [])
+  ];
 }
 
 function getActiveMediathekPresets() {
@@ -1810,7 +1822,9 @@ function getActiveMediathekPresets() {
 function getAddableMediathekCatalogPresets() {
   const cfg = getMediathekPresetConfig();
   const activeSet = new Set(cfg.activeIds);
-  return MEDIATHEK_ALL_CATALOG_PRESETS.filter((p) => !activeSet.has(p.id));
+  return getAllAvailableMediathekPresets()
+    .filter((p) => !activeSet.has(p.id))
+    .sort((a, b) => stripLeadingEmoji(a.label).localeCompare(stripLeadingEmoji(b.label), "de", { sensitivity: "base" }));
 }
 
 function findMediathekPresetById(id) {
@@ -1823,20 +1837,23 @@ function addMediathekRubric(rawInput) {
   if (raw.length < 2) return null;
   const cfg = getMediathekPresetConfig();
   const cleanMatch = raw.toLowerCase();
-  // Smart-Matching: Erkennt bekannte Themen-Welten (z. B. Geschichte, Kochen, Oper) im Hintergrund automatisch
+  // Smart-Matching: Erkennt bekannte Katalog-Rubriken (auch zuvor gelöschte) automatisch
   const catalogMatch = MEDIATHEK_ALL_CATALOG_PRESETS.find((p) => {
-    const plain = p.label.replace(/^[^\p{L}\p{N}]+/u, "").trim().toLowerCase();
+    const plain = stripLeadingEmoji(p.label).toLowerCase();
     return plain === cleanMatch || p.id.toLowerCase() === cleanMatch;
   });
   if (catalogMatch) {
+    cfg.deletedCatalogIds = (cfg.deletedCatalogIds || []).filter((id) => id !== catalogMatch.id);
     if (!cfg.activeIds.includes(catalogMatch.id)) {
       cfg.activeIds.push(catalogMatch.id);
-      saveMediathekPresetConfig();
     }
+    saveMediathekPresetConfig();
     return catalogMatch;
   }
-  // Prüfen, ob exakt diese eigene Rubrik schon existiert
-  const existingCustom = (cfg.customPresets || []).find((p) => (p.query || "").toLowerCase() === cleanMatch);
+  // Prüfen, ob exakt diese eigene Rubrik schon im Pool existiert (z. B. zuvor von Übersicht entferntes „Hotel“)
+  const existingCustom = (cfg.customPresets || []).find((p) =>
+    (p.query || "").toLowerCase() === cleanMatch || stripLeadingEmoji(p.label).toLowerCase() === cleanMatch
+  );
   if (existingCustom) {
     if (!cfg.activeIds.includes(existingCustom.id)) {
       cfg.activeIds.push(existingCustom.id);
@@ -2166,13 +2183,34 @@ function renderMediathekView() {
       ${mt.managePresetsOpen ? `
         <div class="mt-preset-manager">
           <form class="mt-preset-custom-form" id="mt-custom-preset-form">
-            <input type="text" id="mt-custom-preset-input" class="mt-preset-custom-input" list="mt-rubric-suggestions" placeholder="Neue Rubrik eingeben (z. B. Geschichte, Jazz, Kochen, Alpen)…" autocomplete="off" />
+            <input type="text" id="mt-custom-preset-input" class="mt-preset-custom-input" list="mt-rubric-suggestions" placeholder="Rubrik wählen oder neu eingeben (A–Z)…" autocomplete="off" />
             <datalist id="mt-rubric-suggestions">
-              ${addablePresets.map((p) => `<option value="${esc(p.label.replace(/^[^\p{L}\p{N}]+/u, "").trim())}"></option>`).join("")}
+              ${addablePresets.map((p) => `<option value="${esc(stripLeadingEmoji(p.label))}"></option>`).join("")}
             </datalist>
             <button type="submit" class="btn btn-primary" style="padding:7px 14px;font-size:0.82rem;">+ Hinzufügen</button>
           </form>
+          <button type="button" class="mini-btn ${mt.managePoolOpen ? "saved" : ""}" id="mt-toggle-pool" title="Vorschlagsliste anzeigen &amp; Einträge endgültig löschen">
+            📋 Liste (${addablePresets.length}) ${mt.managePoolOpen ? "▴" : "▾"}
+          </button>
           <button type="button" class="mini-btn" id="mt-presets-reset" title="Standard-Rubriken wiederherstellen">↺ Standard</button>
+
+          ${mt.managePoolOpen ? `
+            <div class="mt-preset-pool-box">
+              <div class="mt-preset-pool-head">
+                <span><strong>Vorschlagsliste (A–Z)</strong> • Klick auf Namen = zur Übersicht • <strong>×</strong> = endgültig löschen</span>
+              </div>
+              ${addablePresets.length ? `
+                <div class="mt-preset-pool-list">
+                  ${addablePresets.map((p) => `
+                    <span class="mt-pool-chip">
+                      <button type="button" class="mt-pool-add-btn" data-mt-pool-add="${esc(p.id)}" title="Wieder zur Übersicht hinzufügen">+ ${esc(p.label)}</button>
+                      <button type="button" class="mt-preset-del" data-mt-purge-preset="${esc(p.id)}" title="Endgültig aus Vorschlagsliste löschen" aria-label="Endgültig löschen">×</button>
+                    </span>
+                  `).join("")}
+                </div>
+              ` : `<span style="font-size:0.8rem;color:var(--text-muted);">Alle Rubriken sind aktuell auf der Übersicht aktiv.</span>`}
+            </div>
+          ` : ""}
         </div>
       ` : ""}
     </section>
@@ -2862,9 +2900,16 @@ function bindViewEvents() {
 
   root.querySelector("#mt-toggle-manage-presets")?.addEventListener("click", () => {
     mt.managePresetsOpen = !mt.managePresetsOpen;
+    if (!mt.managePresetsOpen) mt.managePoolOpen = false;
     renderActiveView();
   });
 
+  root.querySelector("#mt-toggle-pool")?.addEventListener("click", () => {
+    mt.managePoolOpen = !mt.managePoolOpen;
+    renderActiveView();
+  });
+
+  // Aus Übersicht entfernen → bleibt im alphabetischen Dropdown-Pool erhalten!
   root.querySelectorAll("[data-mt-remove-preset]").forEach((del) => {
     del.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -2872,9 +2917,6 @@ function bindViewEvents() {
       const cfg = getMediathekPresetConfig();
       const removed = findMediathekPresetById(id);
       cfg.activeIds = cfg.activeIds.filter((x) => x !== id);
-      if (removed?.isCustom) {
-        cfg.customPresets = (cfg.customPresets || []).filter((x) => x.id !== id);
-      }
       saveMediathekPresetConfig();
       if (mt.activePreset === id) {
         mt.activePreset = "";
@@ -2885,7 +2927,40 @@ function bindViewEvents() {
       } else {
         renderActiveView();
       }
-      showToast(`Rubrik entfernt${removed ? `: ${removed.label}` : ""}`);
+      showToast(`Aus Übersicht entfernt (jetzt in Vorschlagsliste): ${removed ? removed.label : ""}`);
+    });
+  });
+
+  // Aus Vorschlagsliste wieder auf Übersicht holen
+  root.querySelectorAll("[data-mt-pool-add]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.mtPoolAdd;
+      const cfg = getMediathekPresetConfig();
+      if (!cfg.activeIds.includes(id)) {
+        cfg.activeIds.push(id);
+        saveMediathekPresetConfig();
+      }
+      const added = findMediathekPresetById(id);
+      renderActiveView();
+      showToast(`Wieder auf Übersicht: ${added ? added.label : ""}`);
+    });
+  });
+
+  // Endgültig aus Vorschlagsliste löschen
+  root.querySelectorAll("[data-mt-purge-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.mtPurgePreset;
+      const cfg = getMediathekPresetConfig();
+      const target = findMediathekPresetById(id);
+      cfg.activeIds = cfg.activeIds.filter((x) => x !== id);
+      if (target?.isCustom) {
+        cfg.customPresets = (cfg.customPresets || []).filter((x) => x.id !== id);
+      } else {
+        if (!cfg.deletedCatalogIds.includes(id)) cfg.deletedCatalogIds.push(id);
+      }
+      saveMediathekPresetConfig();
+      renderActiveView();
+      showToast(`Endgültig gelöscht: ${target ? target.label : ""}`);
     });
   });
 
@@ -2901,7 +2976,8 @@ function bindViewEvents() {
   root.querySelector("#mt-presets-reset")?.addEventListener("click", () => {
     state.mediathek.presetConfig = {
       activeIds: MEDIATHEK_PRESETS.map((p) => p.id),
-      customPresets: []
+      customPresets: [],
+      deletedCatalogIds: []
     };
     saveMediathekPresetConfig();
     renderActiveView();
