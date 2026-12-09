@@ -1,6 +1,6 @@
 {
-  "version": "1.7.2",
+  "version": "1.7.3",
   "buildDate": "2026-12-09",
   "name": "Personal-TV",
-  "notes": "iPhone-Tastatur-Fix in der Mediathek-Suche (Suchfeld bleibt 100 % stabil im DOM) + Vorab-Folgen (future: true), keine versteckte 30-Min.-Sperre bei Textsuche, alle ARD/ZDF-Sender inkl. tagesschau24/Radio Bremen/funk & Direkt-Fallback zu ARD/ZDF"
+  "notes": "Mediathek-Filter angepasst: „Neu (> 30 Min.)“ entfernt, dafür neu: 🎨 Kultur, 🎻 Klassik & 🎶 Konzerte als eigene Themen-Welten"
 }

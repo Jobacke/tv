@@ -57,16 +57,6 @@ export const MEDIATHEK_SINGLE_CHANNELS = [
 
 export const MEDIATHEK_PRESETS = [
   {
-    id: "fresh",
-    label: "🔥 Neu (> 30 Min.)",
-    query: "",
-    topics: null,
-    group: "ard_zdf",
-    duration: "long30",
-    sort: "timestamp_desc",
-    desc: "Aktuelle Langform-Sendungen aus der gesamten ARD- & ZDF-Familie (ohne kurze Clips)"
-  },
-  {
     id: "tatort",
     label: "🕵️ Tatort & Polizeiruf",
     query: "",
@@ -95,6 +85,38 @@ export const MEDIATHEK_PRESETS = [
     duration: "film75",
     sort: "timestamp_desc",
     desc: "Spielfilme in voller Länge (> 75 Min.) in ARD & ZDF"
+  },
+  {
+    id: "kultur",
+    label: "🎨 Kultur",
+    query: "",
+    topics: ["ttt", "aspekte", "Kulturzeit", "Capriccio", "Westart", "Kulturjournal", "rbb Kultur", "Kultur und Pop"],
+    group: "all_public",
+    duration: "all",
+    sort: "timestamp_desc",
+    desc: "ttt, aspekte, Kulturzeit, Capriccio, Westart, Kulturjournal & ARTE Kultur"
+  },
+  {
+    id: "klassik",
+    label: "🎻 Klassik",
+    query: "",
+    topics: ["BR Klassik", "ARD Klassik", "Sinfonie", "Philharmoniker", "Kammermusik", "ARTE Concert - Klassik", "Oper"],
+    topicFields: ["topic", "title"],
+    group: "all_public",
+    duration: "medium",
+    sort: "timestamp_desc",
+    desc: "Sinfoniekonzerte, Philharmoniker, Oper, Kammermusik, BR Klassik & NDR Elbphilharmonie"
+  },
+  {
+    id: "konzerte",
+    label: "🎶 Konzerte",
+    query: "",
+    topics: ["Konzert", "ARTE Concert", "Rockpalast", "Live-Konzert", "Festival"],
+    topicFields: ["topic", "title"],
+    group: "all_public",
+    duration: "medium",
+    sort: "timestamp_desc",
+    desc: "Live-Konzerte, ARTE Concert, Rockpalast, Festivals & Bühnen-Performances"
   },
   {
     id: "terrax",
@@ -295,10 +317,11 @@ function sortItemsClientSide(items, sort) {
 export async function searchMediathek({
   query = "",
   topics = null,       // Optional array of topic strings for multi-series OR presets
+  topicFields = null,  // Optional fields array for topic presets (default: ["topic"])
   searchScope = "all", // 'all' | 'title' | 'topic'
   group = "ard_zdf",
   singleChannel = "",
-  duration = "long30",
+  duration = "all",
   timeframe = "all",
   sort = "timestamp_desc", // 'timestamp_desc' | 'timestamp_asc' | 'duration_desc' | 'duration_asc'
   includeAccessible = false,
@@ -307,10 +330,12 @@ export async function searchMediathek({
 } = {}) {
   const cleanQuery = query.trim();
   const topicList = Array.isArray(topics) && topics.length && !cleanQuery ? topics : null;
+  const effectiveTopicFields = Array.isArray(topicFields) && topicFields.length ? topicFields : ["topic"];
 
   const cacheKey = JSON.stringify({
     query: cleanQuery.toLowerCase(),
     topics: topicList,
+    topicFields: effectiveTopicFields,
     searchScope,
     group,
     singleChannel,
@@ -346,7 +371,7 @@ export async function searchMediathek({
   // Multi-topic OR preset vs. user text query
   if (topicList) {
     for (const t of topicList) {
-      queries.push({ fields: ["topic"], query: t });
+      queries.push({ fields: effectiveTopicFields, query: t });
     }
   } else if (cleanQuery) {
     const fields = searchScope === "topic"

@@ -24,9 +24,9 @@ import {
   MEDIATHEK_SINGLE_CHANNELS,
   MEDIATHEK_PRESETS,
   searchMediathek
-} from "./mediathek-engine.js?v=1.7.2";
+} from "./mediathek-engine.js?v=1.7.3";
 
-const APP_VERSION = "1.7.2";
+const APP_VERSION = "1.7.3";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -75,11 +75,11 @@ const state = {
     searchScope: "all",
     group: "ard_zdf",
     singleChannel: "",
-    duration: "long30",
+    duration: "all",
     timeframe: "all",
     sort: "timestamp_desc",
     includeAccessible: false,
-    activePreset: "fresh",
+    activePreset: "",
     viewMode: localStorage.getItem(STORAGE_KEYS.mediathekViewMode) === "list" ? "list" : "cards",
     filtersOpen: false,
     items: [],
@@ -1897,11 +1897,13 @@ async function runMediathekSearch({ append = false } = {}) {
 
   const activePresetObj = mt.activePreset ? MEDIATHEK_PRESETS.find((p) => p.id === mt.activePreset) : null;
   const presetTopics = activePresetObj?.topics && !mt.query.trim() ? activePresetObj.topics : null;
+  const presetTopicFields = activePresetObj?.topicFields || null;
 
   try {
     const res = await searchMediathek({
       query: mt.query,
       topics: presetTopics,
+      topicFields: presetTopicFields,
       searchScope: mt.searchScope,
       group: mt.group,
       singleChannel: mt.singleChannel,
@@ -1993,7 +1995,7 @@ function renderMediathekView() {
   const mt = state.mediathek;
   const activeFilterCount =
     (mt.singleChannel ? 1 : 0) +
-    (mt.duration !== "long30" ? 1 : 0) +
+    (mt.duration !== "all" ? 1 : 0) +
     (mt.timeframe !== "all" ? 1 : 0) +
     (mt.searchScope !== "all" ? 1 : 0) +
     (mt.sort !== "timestamp_desc" ? 1 : 0) +
@@ -2715,8 +2717,8 @@ function bindViewEvents() {
 
   root.querySelector("#mt-clear-query")?.addEventListener("click", () => {
     mt.query = "";
-    mt.activePreset = "fresh";
-    mt.duration = "long30";
+    mt.activePreset = "";
+    mt.duration = "all";
     renderActiveView();
     runMediathekSearch();
   });
@@ -2759,7 +2761,7 @@ function bindViewEvents() {
       mt.singleChannel = "";
       const curPreset = MEDIATHEK_PRESETS.find((p) => p.id === mt.activePreset);
       if (curPreset && !mt.query.trim() && curPreset.group !== nextGroup && (curPreset.group === "ard" || curPreset.group === "zdf") && (nextGroup === "ard" || nextGroup === "zdf")) {
-        mt.activePreset = "fresh";
+        mt.activePreset = "";
       }
       renderActiveView();
       runMediathekSearch();
@@ -2798,7 +2800,7 @@ function bindViewEvents() {
   });
   root.querySelector("#mt-reset-filters")?.addEventListener("click", () => {
     mt.singleChannel = "";
-    mt.duration = "long30";
+    mt.duration = "all";
     mt.timeframe = "all";
     mt.searchScope = "all";
     mt.sort = "timestamp_desc";
