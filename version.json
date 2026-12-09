@@ -1,6 +1,6 @@
 {
-  "version": "1.7.4",
+  "version": "1.7.5",
   "buildDate": "2026-12-09",
   "name": "Personal-TV",
-  "notes": "Mediathek-Suchgruppen frei anpassbar: Dropdown mit 24 festen Rubriken + eigene Rubriken anlegen + vorhandene Suchgruppen per × entfernen; „Barrierefreie Fassungen“-Checkbox entfernt"
+  "notes": "Modernes Rubriken-Design ohne extra Dropdown: eine schlanke Eingabezeile mit Smart-Vorschlägen, 1-Klick „+ Als Rubrik speichern“ aus jeder Suche, Entfernen per × & 2030-Platzhalterdaten gefiltert"
 }

@@ -25,9 +25,9 @@ import {
   MEDIATHEK_PRESETS,
   MEDIATHEK_ALL_CATALOG_PRESETS,
   searchMediathek
-} from "./mediathek-engine.js?v=1.7.4";
+} from "./mediathek-engine.js?v=1.7.5";
 
-const APP_VERSION = "1.7.4";
+const APP_VERSION = "1.7.5";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -1818,19 +1818,75 @@ function findMediathekPresetById(id) {
   return getAllAvailableMediathekPresets().find((p) => p.id === id) || null;
 }
 
+function addMediathekRubric(rawInput) {
+  const raw = (rawInput || "").trim();
+  if (raw.length < 2) return null;
+  const cfg = getMediathekPresetConfig();
+  const cleanMatch = raw.toLowerCase();
+  // Smart-Matching: Erkennt bekannte Themen-Welten (z. B. Geschichte, Kochen, Oper) im Hintergrund automatisch
+  const catalogMatch = MEDIATHEK_ALL_CATALOG_PRESETS.find((p) => {
+    const plain = p.label.replace(/^[^\p{L}\p{N}]+/u, "").trim().toLowerCase();
+    return plain === cleanMatch || p.id.toLowerCase() === cleanMatch;
+  });
+  if (catalogMatch) {
+    if (!cfg.activeIds.includes(catalogMatch.id)) {
+      cfg.activeIds.push(catalogMatch.id);
+      saveMediathekPresetConfig();
+    }
+    return catalogMatch;
+  }
+  // Prüfen, ob exakt diese eigene Rubrik schon existiert
+  const existingCustom = (cfg.customPresets || []).find((p) => (p.query || "").toLowerCase() === cleanMatch);
+  if (existingCustom) {
+    if (!cfg.activeIds.includes(existingCustom.id)) {
+      cfg.activeIds.push(existingCustom.id);
+      saveMediathekPresetConfig();
+    }
+    return existingCustom;
+  }
+  const customId = `custom_${cleanMatch.replace(/[^a-z0-9äöüß]+/g, "_")}_${Date.now().toString(36).slice(-4)}`;
+  const customPreset = {
+    id: customId,
+    label: `🏷️ ${raw}`,
+    query: raw,
+    topics: null,
+    group: "all_public",
+    duration: "all",
+    sort: "timestamp_desc",
+    desc: `Eigene Suchgruppe für „${raw}“`,
+    isCustom: true
+  };
+  cfg.customPresets = [...(cfg.customPresets || []), customPreset];
+  cfg.activeIds.push(customId);
+  saveMediathekPresetConfig();
+  return customPreset;
+}
+
 function renderMediathekResultsHtml() {
   const mt = state.mediathek;
   const qClean = mt.query.trim();
   const ardSearchUrl = `https://www.ardmediathek.de/suche/${encodeURIComponent(qClean)}`;
   const zdfSearchUrl = `https://www.zdf.de/suche?q=${encodeURIComponent(qClean)}`;
+  const activePresets = getActiveMediathekPresets();
+  const alreadyRubric = !qClean || activePresets.some((p) =>
+    (p.query || "").toLowerCase() === qClean.toLowerCase() ||
+    p.label.replace(/^[^\p{L}\p{N}]+/u, "").trim().toLowerCase() === qClean.toLowerCase()
+  );
 
   return `
     <div class="section-head">
-      <h3 class="section-title">
-        ${qClean
-          ? `${mt.searchScope === "topic" ? "Sendereihe" : "Treffer für"} „${esc(qClean)}“`
-          : (findMediathekPresetById(mt.activePreset)?.label || "Aktuelle Sendungen")}
-      </h3>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h3 class="section-title">
+          ${qClean
+            ? `${mt.searchScope === "topic" ? "Sendereihe" : "Treffer für"} „${esc(qClean)}“`
+            : (findMediathekPresetById(mt.activePreset)?.label || "Aktuelle Sendungen")}
+        </h3>
+        ${qClean && !alreadyRubric ? `
+          <button type="button" class="mini-btn" id="mt-save-query-as-rubric" title="Diese Suche dauerhaft als eigene Rubrik speichern">
+            + Als Rubrik speichern
+          </button>
+        ` : ""}
+      </div>
       <span class="section-sub">
         ${(() => {
           if (mt.loading) return "Suche läuft…";
@@ -1880,6 +1936,16 @@ function bindMediathekResultEvents(container) {
 
   container.querySelector("#mt-load-more")?.addEventListener("click", () => {
     runMediathekSearch({ append: true });
+  });
+
+  container.querySelector("#mt-save-query-as-rubric")?.addEventListener("click", () => {
+    const q = mt.query.trim();
+    const added = addMediathekRubric(q);
+    if (added) {
+      mt.activePreset = added.id;
+      renderActiveView();
+      showToast(`Rubrik gespeichert: ${added.label}`);
+    }
   });
 
   container.querySelector("#mt-expand-all-channels")?.addEventListener("click", () => {
@@ -2092,26 +2158,20 @@ function renderMediathekView() {
             </button>
           </span>
         `).join("")}
-        <button type="button" class="pill-btn mt-preset-manage-btn ${mt.managePresetsOpen ? "active" : ""}" id="mt-toggle-manage-presets" title="Suchgruppen hinzufügen oder entfernen">
-          ${mt.managePresetsOpen ? "✓ Fertig" : "+ / ✎ Rubriken"}
+        <button type="button" class="pill-btn mt-preset-manage-btn ${mt.managePresetsOpen ? "active" : ""}" id="mt-toggle-manage-presets" title="Rubriken verwalten (hinzufügen oder entfernen)">
+          ${mt.managePresetsOpen ? "✓ Fertig" : "+ Rubrik"}
         </button>
       </div>
 
       ${mt.managePresetsOpen ? `
         <div class="mt-preset-manager">
-          <label class="mt-select-pill">
-            <span>Rubrik hinzufügen:</span>
-            <select id="mt-add-preset-select">
-              <option value="">— Feste Rubrik wählen (${addablePresets.length}) —</option>
-              ${addablePresets.map((p) => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join("")}
-            </select>
-          </label>
-
           <form class="mt-preset-custom-form" id="mt-custom-preset-form">
-            <input type="text" id="mt-custom-preset-input" class="mt-preset-custom-input" placeholder="Nicht dabei? Eigene Rubrik (z. B. Jazz, Alpen)…" autocomplete="off" />
-            <button type="submit" class="mini-btn saved">+ Hinzufügen</button>
+            <input type="text" id="mt-custom-preset-input" class="mt-preset-custom-input" list="mt-rubric-suggestions" placeholder="Neue Rubrik eingeben (z. B. Geschichte, Jazz, Kochen, Alpen)…" autocomplete="off" />
+            <datalist id="mt-rubric-suggestions">
+              ${addablePresets.map((p) => `<option value="${esc(p.label.replace(/^[^\p{L}\p{N}]+/u, "").trim())}"></option>`).join("")}
+            </datalist>
+            <button type="submit" class="btn btn-primary" style="padding:7px 14px;font-size:0.82rem;">+ Hinzufügen</button>
           </form>
-
           <button type="button" class="mini-btn" id="mt-presets-reset" title="Standard-Rubriken wiederherstellen">↺ Standard</button>
         </div>
       ` : ""}
@@ -2829,53 +2889,13 @@ function bindViewEvents() {
     });
   });
 
-  root.querySelector("#mt-add-preset-select")?.addEventListener("change", (e) => {
-    const id = e.target.value;
-    if (!id) return;
-    const cfg = getMediathekPresetConfig();
-    if (!cfg.activeIds.includes(id)) {
-      cfg.activeIds.push(id);
-      saveMediathekPresetConfig();
-    }
-    const added = findMediathekPresetById(id);
-    renderActiveView();
-    showToast(`Rubrik hinzugefügt${added ? `: ${added.label}` : ""}`);
-  });
-
   root.querySelector("#mt-custom-preset-form")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const inp = root.querySelector("#mt-custom-preset-input");
-    const raw = (inp?.value || "").trim();
-    if (raw.length < 2) return;
-    const cfg = getMediathekPresetConfig();
-    // Prüfen, ob es schon eine passende Katalog-Rubrik gibt
-    const catalogMatch = MEDIATHEK_ALL_CATALOG_PRESETS.find((p) =>
-      p.label.toLowerCase().includes(raw.toLowerCase()) || p.id.toLowerCase() === raw.toLowerCase()
-    );
-    if (catalogMatch && !cfg.activeIds.includes(catalogMatch.id)) {
-      cfg.activeIds.push(catalogMatch.id);
-      saveMediathekPresetConfig();
-      renderActiveView();
-      showToast(`Rubrik hinzugefügt: ${catalogMatch.label}`);
-      return;
-    }
-    const customId = `custom_${raw.toLowerCase().replace(/[^a-z0-9äöüß]+/g, "_")}_${Date.now().toString(36).slice(-4)}`;
-    const customPreset = {
-      id: customId,
-      label: `🏷️ ${raw}`,
-      query: raw,
-      topics: null,
-      group: "all_public",
-      duration: "all",
-      sort: "timestamp_desc",
-      desc: `Eigene Suchgruppe für „${raw}“`,
-      isCustom: true
-    };
-    cfg.customPresets = [...(cfg.customPresets || []), customPreset];
-    cfg.activeIds.push(customId);
-    saveMediathekPresetConfig();
+    const added = addMediathekRubric(inp?.value || "");
+    if (!added) return;
     renderActiveView();
-    showToast(`Eigene Rubrik hinzugefügt: ${raw}`);
+    showToast(`Rubrik hinzugefügt: ${added.label}`);
   });
 
   root.querySelector("#mt-presets-reset")?.addEventListener("click", () => {

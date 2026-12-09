@@ -382,14 +382,16 @@ export function formatUnixGerman(ts) {
  * Normalize & deduplicate MediathekViewWeb results
  * Removes Audiodeskription / Gebärdensprache duplicates unless includeAccessible=true
  */
-function cleanAndDeduplicate(rawItems, { includeAccessible = false, minTimestamp = 0, allowedChannels = null }) {
+function cleanAndDeduplicate(rawItems, { includeAccessible = false, minTimestamp = 0, maxTimestamp = 0, allowedChannels = null }) {
   const seen = new Set();
   const cleaned = [];
 
   for (const it of rawItems || []) {
     if (!it || !it.title) continue;
     if (allowedChannels && !allowedChannels.has((it.channel || "").toUpperCase())) continue;
-    if (minTimestamp && Number(it.timestamp || 0) < minTimestamp) continue;
+    const ts = Number(it.timestamp || 0);
+    if (minTimestamp && ts < minTimestamp) continue;
+    if (maxTimestamp && ts > maxTimestamp) continue;
 
     const isVariant = VARIANT_RX.test(it.title) || VARIANT_RX.test(it.topic || "");
     if (!includeAccessible && isVariant) continue;
@@ -555,7 +557,9 @@ export async function searchMediathek({
     : new Set((MEDIATHEK_GROUPS[group] || MEDIATHEK_GROUPS.ard_zdf).channels.map((c) => c.toUpperCase()));
 
   const rawResults = json.result?.results || [];
-  let items = cleanAndDeduplicate(rawResults, { includeAccessible, minTimestamp, allowedChannels });
+  // Echte Vorab-Folgen liegen max. ~30 Tage in der Zukunft; kaputte Platzhalter wie 01.01.2030 beim Stöbern ausblenden!
+  const maxTimestamp = !cleanQuery && !topicList ? Math.floor(Date.now() / 1000) + 30 * 86400 : 0;
+  let items = cleanAndDeduplicate(rawResults, { includeAccessible, minTimestamp, maxTimestamp, allowedChannels });
   if (needsClientTimeframeSort) {
     items = sortItemsClientSide(items, sort);
   }
