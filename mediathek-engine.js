@@ -17,19 +17,19 @@ const MVW_API = "https://mediathekviewweb.de/api/query";
 export const MEDIATHEK_GROUPS = {
   ard_zdf: {
     label: "ARD & ZDF",
-    channels: ["ARD", "ZDF", "ZDFneo", "ZDFinfo", "ONE", "ARD-alpha", "BR", "WDR", "NDR", "SWR", "MDR", "HR", "RBB", "SR", "ZDF-tivi"]
+    channels: ["ARD", "ZDF", "ZDFneo", "ZDFinfo", "ONE", "ARD-alpha", "tagesschau24", "BR", "WDR", "NDR", "SWR", "MDR", "HR", "RBB", "SR", "Radio Bremen TV", "RBTV", "rbtv", "ZDF-tivi", "Funk.net"]
   },
   ard: {
     label: "Nur ARD",
-    channels: ["ARD", "ONE", "ARD-alpha", "BR", "WDR", "NDR", "SWR", "MDR", "HR", "RBB", "SR"]
+    channels: ["ARD", "ONE", "ARD-alpha", "tagesschau24", "BR", "WDR", "NDR", "SWR", "MDR", "HR", "RBB", "SR", "Radio Bremen TV", "RBTV", "rbtv"]
   },
   zdf: {
     label: "Nur ZDF",
     channels: ["ZDF", "ZDFneo", "ZDFinfo", "ZDF-tivi"]
   },
   all_public: {
-    label: "ARD, ZDF, ARTE & 3sat",
-    channels: ["ARD", "ZDF", "ZDFneo", "ZDFinfo", "ONE", "ARD-alpha", "ARTE.DE", "3Sat", "BR", "WDR", "NDR", "SWR", "MDR", "HR", "RBB", "SR", "PHOENIX", "KiKA"]
+    label: "Alle (ARD, ZDF, ARTE, 3sat, ORF)",
+    channels: ["ARD", "ZDF", "ZDFneo", "ZDFinfo", "ONE", "ARD-alpha", "tagesschau24", "ARTE.DE", "3Sat", "BR", "WDR", "NDR", "SWR", "MDR", "HR", "RBB", "SR", "Radio Bremen TV", "RBTV", "rbtv", "PHOENIX", "KiKA", "ORF", "SRF", "Funk.net"]
   }
 };
 
@@ -163,14 +163,14 @@ const VARIANT_RX = /\((audiodeskription|gebärdensprache|klare sprache|originalv
 const responseCache = new Map();
 let activeAbortController = null;
 
-function getDurationBounds(durationKey) {
+function getDurationBounds(durationKey, hasTextQuery = false) {
   switch (durationKey) {
     case "short": return { min: 60, max: 900 };          // 1–15 Min.
     case "medium": return { min: 900, max: 2700 };       // 15–45 Min.
     case "long30": return { min: 1800, max: undefined }; // ab 30 Min.
     case "long45": return { min: 2700, max: undefined }; // ab 45 Min.
     case "film75": return { min: 4500, max: undefined }; // ab 75 Min. (Spielfilm)
-    default: return { min: 120, max: undefined };        // ab 2 Min. (filtert 20s-Snippets aus)
+    default: return { min: hasTextQuery ? undefined : 60, max: undefined }; // Bei Textsuche KEIN verstecktes Minimum!
   }
 }
 
@@ -197,6 +197,11 @@ export function getChannelBadgeMeta(chName = "") {
   if (up === "3SAT") return { label: "3sat", color: "#b91c1c", family: "Partner" };
   if (up === "PHOENIX") return { label: "phoenix", color: "#0f766e", family: "Partner" };
   if (up === "KIKA") return { label: "KiKA", color: "#16a34a", family: "Partner" };
+  if (up === "ORF") return { label: "ORF", color: "#dc2626", family: "Partner" };
+  if (up === "SRF") return { label: "SRF", color: "#b91c1c", family: "Partner" };
+  if (up === "TAGESSCHAU24") return { label: "tagesschau24", color: "#1e3a8a", family: "ARD" };
+  if (up === "RADIO BREMEN TV" || up === "RBTV") return { label: "Radio Bremen", color: "#0369a1", family: "ARD" };
+  if (up === "FUNK.NET") return { label: "funk", color: "#7c3aed", family: "Partner" };
   return { label: chName, color: "#0369a1", family: "ARD" };
 }
 
@@ -352,7 +357,7 @@ export async function searchMediathek({
     queries.push({ fields, query: cleanQuery });
   }
 
-  const bounds = getDurationBounds(duration);
+  const bounds = getDurationBounds(duration, Boolean(cleanQuery));
   const [sortBy, sortOrder] = sort.split("_");
   const minTimestamp = getTimeframeCutoff(timeframe);
 
@@ -364,7 +369,8 @@ export async function searchMediathek({
     queries,
     sortBy: needsClientTimeframeSort ? "timestamp" : (sortBy === "duration" ? "duration" : "timestamp"),
     sortOrder: needsClientTimeframeSort ? "desc" : (sortOrder === "asc" ? "asc" : "desc"),
-    future: false,
+    // future: true ist entscheidend, damit auch „Vorab in der Mediathek“-Folgen (Online-First) gefunden werden!
+    future: true,
     offset: needsClientTimeframeSort ? 0 : offset,
     size: needsClientTimeframeSort ? 150 : Math.min(80, Math.round(size * 1.6))
   };

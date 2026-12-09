@@ -24,9 +24,9 @@ import {
   MEDIATHEK_SINGLE_CHANNELS,
   MEDIATHEK_PRESETS,
   searchMediathek
-} from "./mediathek-engine.js?v=1.7.1";
+} from "./mediathek-engine.js?v=1.7.2";
 
-const APP_VERSION = "1.7.1";
+const APP_VERSION = "1.7.2";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -1777,12 +1777,123 @@ function buildMediathekWatchlistItem(item) {
   };
 }
 
+function renderMediathekResultsHtml() {
+  const mt = state.mediathek;
+  const qClean = mt.query.trim();
+  const ardSearchUrl = `https://www.ardmediathek.de/suche/${encodeURIComponent(qClean)}`;
+  const zdfSearchUrl = `https://www.zdf.de/suche?q=${encodeURIComponent(qClean)}`;
+
+  return `
+    <div class="section-head">
+      <h3 class="section-title">
+        ${qClean
+          ? `${mt.searchScope === "topic" ? "Sendereihe" : "Treffer für"} „${esc(qClean)}“`
+          : (MEDIATHEK_PRESETS.find((p) => p.id === mt.activePreset)?.label || "Aktuelle Sendungen")}
+      </h3>
+      <span class="section-sub">
+        ${(() => {
+          if (mt.loading) return "Suche läuft…";
+          const ardCnt = mt.items.filter((x) => x.family === "ARD").length;
+          const zdfCnt = mt.items.filter((x) => x.family === "ZDF").length;
+          const splitText = (ardCnt > 0 && zdfCnt > 0) ? ` (${ardCnt} ARD • ${zdfCnt} ZDF)` : "";
+          const totalText = mt.totalResults > mt.items.length ? ` von ${mt.totalResults.toLocaleString("de-DE")} Treffern` : "";
+          const msText = mt.searchTimeMs ? ` • ${mt.searchTimeMs} ms` : "";
+          return `${mt.items.length} angezeigt${splitText}${totalText}${msText}`;
+        })()}
+      </span>
+    </div>
+
+    ${mt.error ? `<div class="info-banner" style="border-color:var(--live);color:#fca5a5;">⚠️ ${esc(mt.error)}</div>` : ""}
+
+    ${mt.loading && mt.items.length === 0
+      ? `<div class="loading-state" style="padding:48px 20px;"><div class="spinner"></div><p>Durchsuche ARD &amp; ZDF Mediathek…</p></div>`
+      : mt.items.length === 0
+        ? `<div class="empty-state">
+            <p style="margin:0 0 12px;">Keine Mediathek-Sendungen für diese Auswahl gefunden.</p>
+            ${qClean ? `
+              <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+                ${mt.group !== "all_public" || mt.singleChannel || mt.duration !== "all" ? `
+                  <button type="button" class="btn btn-primary" id="mt-expand-all-channels">🔍 In allen Sendern &amp; Längen suchen</button>
+                ` : ""}
+                <a class="btn btn-secondary" href="${esc(ardSearchUrl)}" target="_blank" rel="noopener">Direkt in ARD Mediathek ↗</a>
+                <a class="btn btn-secondary" href="${esc(zdfSearchUrl)}" target="_blank" rel="noopener">Direkt in ZDF Mediathek ↗</a>
+              </div>
+            ` : `<p style="margin:0;color:var(--text-muted);font-size:0.84rem;">Wähle eine andere Themen-Welt oder passe die Filter an.</p>`}
+          </div>`
+        : `${mt.viewMode === "list"
+            ? renderMediathekList(mt.items)
+            : `<div class="cards-grid">${mt.items.map(renderMediathekCard).join("")}</div>`}
+           ${mt.hasMore ? `
+             <div class="mt-load-more-wrap">
+               <button type="button" class="btn btn-secondary" id="mt-load-more" ${mt.loading ? "disabled" : ""}>
+                 ${mt.loading ? "Lade weitere…" : "Weitere Sendungen laden ↓"}
+               </button>
+             </div>
+           ` : ""}`}
+  `;
+}
+
+function bindMediathekResultEvents(container) {
+  if (!container) return;
+  const mt = state.mediathek;
+
+  container.querySelector("#mt-load-more")?.addEventListener("click", () => {
+    runMediathekSearch({ append: true });
+  });
+
+  container.querySelector("#mt-expand-all-channels")?.addEventListener("click", () => {
+    mt.group = "all_public";
+    mt.singleChannel = "";
+    mt.duration = "all";
+    mt.timeframe = "all";
+    mt.searchScope = "all";
+    renderActiveView();
+    runMediathekSearch();
+  });
+
+  container.querySelectorAll("[data-mt-open]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const item = mt.items.find((x) => x.id === el.dataset.mtOpen);
+      if (item) openMediathekModal(item, false);
+    });
+  });
+
+  container.querySelectorAll("[data-mt-play]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const item = mt.items.find((x) => x.id === btn.dataset.mtPlay);
+      if (item) openMediathekModal(item, true);
+    });
+  });
+
+  container.querySelectorAll("[data-mt-save]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const item = mt.items.find((x) => x.id === btn.dataset.mtSave);
+      if (!item) return;
+      toggleWatchlist(buildMediathekWatchlistItem(item));
+    });
+  });
+}
+
+function updateMediathekResultsOnly() {
+  const region = document.getElementById("mt-results-region");
+  if (!region) {
+    renderActiveView();
+    return;
+  }
+  region.innerHTML = renderMediathekResultsHtml();
+  bindMediathekResultEvents(region);
+}
+
 async function runMediathekSearch({ append = false } = {}) {
   const mt = state.mediathek;
   mt.loading = true;
   mt.error = "";
   if (!append) mt.offset = 0;
-  if (state.activeView === "mediathek" && !state.searchQuery.trim()) renderActiveView();
+  if (state.activeView === "mediathek" && !state.searchQuery.trim()) {
+    updateMediathekResultsOnly();
+  }
 
   const activePresetObj = mt.activePreset ? MEDIATHEK_PRESETS.find((p) => p.id === mt.activePreset) : null;
   const presetTopics = activePresetObj?.topics && !mt.query.trim() ? activePresetObj.topics : null;
@@ -1818,17 +1929,9 @@ async function runMediathekSearch({ append = false } = {}) {
   } finally {
     mt.loading = false;
     if (state.activeView === "mediathek" && !state.searchQuery.trim()) {
-      const activeEl = document.activeElement;
-      const keepFocus = activeEl && activeEl.id === "mt-search-input";
-      const selPos = keepFocus ? activeEl.selectionStart : null;
-      renderActiveView();
-      if (keepFocus) {
-        const inp = document.getElementById("mt-search-input");
-        if (inp) {
-          inp.focus();
-          if (selPos !== null) inp.setSelectionRange(selPos, selPos);
-        }
-      }
+      // WICHTIG für iPhone/iOS: Nur #mt-results-region neu rendern!
+      // Das Suchfeld #mt-search-input bleibt unangetastet im DOM, sodass die iPhone-Tastatur NIEMALS zuklappt!
+      updateMediathekResultsOnly();
     }
   }
 }
@@ -1921,7 +2024,7 @@ function renderMediathekView() {
         <div class="mt-search-input-wrap">
           <span class="search-icon" aria-hidden="true">⌕</span>
           <input type="search" id="mt-search-input" class="mt-search-input" value="${esc(mt.query)}" placeholder="Suche in ARD &amp; ZDF (Titel, Sendung, Schauspieler, Thema, Beschreibung)…" autocomplete="off" />
-          ${mt.query ? `<button type="button" class="icon-clear" id="mt-clear-query" aria-label="Suche leeren">✕</button>` : ""}
+          <button type="button" class="icon-clear ${mt.query ? "" : "hidden"}" id="mt-clear-query" aria-label="Suche leeren">✕</button>
         </div>
         <button type="submit" class="btn btn-primary">Suchen</button>
         <button type="button" class="btn btn-secondary" id="mt-toggle-filters">
@@ -2015,41 +2118,9 @@ function renderMediathekView() {
       ` : ""}
     </div>
 
-    <div class="section-head">
-      <h3 class="section-title">
-        ${mt.query
-          ? `${mt.searchScope === "topic" ? "Sendereihe" : "Treffer für"} „${esc(mt.query)}“`
-          : (MEDIATHEK_PRESETS.find((p) => p.id === mt.activePreset)?.label || "Aktuelle Sendungen")}
-      </h3>
-      <span class="section-sub">
-        ${(() => {
-          if (mt.loading) return "Suche läuft…";
-          const ardCnt = mt.items.filter((x) => x.family === "ARD").length;
-          const zdfCnt = mt.items.filter((x) => x.family === "ZDF").length;
-          const splitText = (ardCnt > 0 && zdfCnt > 0) ? ` (${ardCnt} ARD • ${zdfCnt} ZDF)` : "";
-          const totalText = mt.totalResults > mt.items.length ? ` von ${mt.totalResults.toLocaleString("de-DE")} Treffern` : "";
-          const msText = mt.searchTimeMs ? ` • ${mt.searchTimeMs} ms` : "";
-          return `${mt.items.length} angezeigt${splitText}${totalText}${msText}`;
-        })()}
-      </span>
+    <div id="mt-results-region">
+      ${renderMediathekResultsHtml()}
     </div>
-
-    ${mt.error ? `<div class="info-banner" style="border-color:var(--live);color:#fca5a5;">⚠️ ${esc(mt.error)}</div>` : ""}
-
-    ${mt.loading && mt.items.length === 0
-      ? `<div class="loading-state" style="padding:48px 20px;"><div class="spinner"></div><p>Durchsuche ARD &amp; ZDF Mediathek…</p></div>`
-      : mt.items.length === 0
-        ? `<div class="empty-state">Keine Mediathek-Sendungen für diese Filter gefunden. Versuche einen kürzeren Suchbegriff oder wähle unter <strong>⚙ Filter</strong> eine andere Laufzeit.</div>`
-        : `${mt.viewMode === "list"
-            ? renderMediathekList(mt.items)
-            : `<div class="cards-grid">${mt.items.map(renderMediathekCard).join("")}</div>`}
-           ${mt.hasMore ? `
-             <div class="mt-load-more-wrap">
-               <button type="button" class="btn btn-secondary" id="mt-load-more" ${mt.loading ? "disabled" : ""}>
-                 ${mt.loading ? "Lade weitere…" : "Weitere Sendungen laden ↓"}
-               </button>
-             </div>
-           ` : ""}`}
   `;
 }
 
@@ -2610,30 +2681,43 @@ function bindViewEvents() {
   root.querySelector("#mt-search-form")?.addEventListener("submit", (e) => {
     e.preventDefault();
     clearTimeout(mtDebounceTimer);
-    mt.query = root.querySelector("#mt-search-input")?.value.trim() || "";
+    const inp = root.querySelector("#mt-search-input");
+    mt.query = inp?.value.trim() || "";
     mt.activePreset = "";
     if (mt.query) {
       mt.duration = mt.duration === "long30" ? "all" : mt.duration;
       rememberMediathekQuery(mt.query);
     }
+    inp?.blur();
+    renderActiveView();
     runMediathekSearch();
   });
 
   root.querySelector("#mt-search-input")?.addEventListener("input", (e) => {
     mt.query = e.target.value;
     mt.activePreset = "";
+    // Clear-Button & Preset-Markierung direkt im DOM aktualisieren (kein Re-Render → iPhone-Tastatur bleibt stabil!)
+    document.getElementById("mt-clear-query")?.classList.toggle("hidden", !mt.query);
+    root.querySelectorAll("[data-mt-preset].active").forEach((b) => b.classList.remove("active"));
+    // Bei Textsuche automatisch das >30-Min-Limit der Startseite aufheben, damit auch kürzere Folgen gefunden werden!
+    if (mt.query.trim().length >= 2 && mt.duration === "long30") {
+      mt.duration = "all";
+      const durSel = document.getElementById("mt-duration");
+      if (durSel) durSel.value = "all";
+    }
     clearTimeout(mtDebounceTimer);
     mtDebounceTimer = setTimeout(() => {
       if (mt.query.trim().length >= 2 || mt.query.trim().length === 0) {
         runMediathekSearch();
       }
-    }, 340);
+    }, 420);
   });
 
   root.querySelector("#mt-clear-query")?.addEventListener("click", () => {
     mt.query = "";
     mt.activePreset = "fresh";
     mt.duration = "long30";
+    renderActiveView();
     runMediathekSearch();
   });
 
@@ -2647,6 +2731,7 @@ function bindViewEvents() {
       mt.query = btn.dataset.mtRecent;
       mt.activePreset = "";
       mt.duration = "all";
+      renderActiveView();
       runMediathekSearch();
     });
   });
@@ -2662,6 +2747,7 @@ function bindViewEvents() {
       mt.duration = p.duration;
       mt.sort = p.sort;
       mt.searchScope = "all";
+      renderActiveView();
       runMediathekSearch();
     });
   });
@@ -2671,38 +2757,43 @@ function bindViewEvents() {
       const nextGroup = btn.dataset.mtGroup;
       mt.group = nextGroup;
       mt.singleChannel = "";
-      // Wenn eine anbieterspezifische Themen-Welt (z. B. ZDF-Krimis) aktiv ist und auf den anderen Anbieter gewechselt wird,
-      // automatisch auf „Neu“ umschalten, damit sofort relevante Ergebnisse statt 0 Treffer erscheinen.
       const curPreset = MEDIATHEK_PRESETS.find((p) => p.id === mt.activePreset);
       if (curPreset && !mt.query.trim() && curPreset.group !== nextGroup && (curPreset.group === "ard" || curPreset.group === "zdf") && (nextGroup === "ard" || nextGroup === "zdf")) {
         mt.activePreset = "fresh";
       }
+      renderActiveView();
       runMediathekSearch();
     });
   });
 
   root.querySelector("#mt-single-channel")?.addEventListener("change", (e) => {
     mt.singleChannel = e.target.value;
+    renderActiveView();
     runMediathekSearch();
   });
   root.querySelector("#mt-duration")?.addEventListener("change", (e) => {
     mt.duration = e.target.value;
+    renderActiveView();
     runMediathekSearch();
   });
   root.querySelector("#mt-timeframe")?.addEventListener("change", (e) => {
     mt.timeframe = e.target.value;
+    renderActiveView();
     runMediathekSearch();
   });
   root.querySelector("#mt-scope")?.addEventListener("change", (e) => {
     mt.searchScope = e.target.value;
+    renderActiveView();
     runMediathekSearch();
   });
   root.querySelector("#mt-sort")?.addEventListener("change", (e) => {
     mt.sort = e.target.value;
+    renderActiveView();
     runMediathekSearch();
   });
   root.querySelector("#mt-accessible")?.addEventListener("change", (e) => {
     mt.includeAccessible = e.target.checked;
+    renderActiveView();
     runMediathekSearch();
   });
   root.querySelector("#mt-reset-filters")?.addEventListener("click", () => {
@@ -2712,6 +2803,7 @@ function bindViewEvents() {
     mt.searchScope = "all";
     mt.sort = "timestamp_desc";
     mt.includeAccessible = false;
+    renderActiveView();
     runMediathekSearch();
   });
 
@@ -2723,33 +2815,7 @@ function bindViewEvents() {
     });
   });
 
-  root.querySelector("#mt-load-more")?.addEventListener("click", () => {
-    runMediathekSearch({ append: true });
-  });
-
-  root.querySelectorAll("[data-mt-open]").forEach((el) => {
-    el.addEventListener("click", () => {
-      const item = mt.items.find((x) => x.id === el.dataset.mtOpen);
-      if (item) openMediathekModal(item, false);
-    });
-  });
-
-  root.querySelectorAll("[data-mt-play]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const item = mt.items.find((x) => x.id === btn.dataset.mtPlay);
-      if (item) openMediathekModal(item, true);
-    });
-  });
-
-  root.querySelectorAll("[data-mt-save]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const item = mt.items.find((x) => x.id === btn.dataset.mtSave);
-      if (!item) return;
-      toggleWatchlist(buildMediathekWatchlistItem(item));
-    });
-  });
+  bindMediathekResultEvents(root.querySelector("#mt-results-region"));
 
   // Football & Netflix filters
   root.querySelectorAll("[data-fb-filter]").forEach((btn) => {
