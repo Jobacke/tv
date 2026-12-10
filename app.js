@@ -25,9 +25,9 @@ import {
   MEDIATHEK_PRESETS,
   MEDIATHEK_ALL_CATALOG_PRESETS,
   searchMediathek
-} from "./mediathek-engine.js?v=1.7.9";
+} from "./mediathek-engine.js?v=1.7.10";
 
-const APP_VERSION = "1.7.9";
+const APP_VERSION = "1.7.10";
 const STORAGE_KEYS = {
   theme: "tvk_theme",
   watchlist: "tvk_watchlist_v1",
@@ -3143,12 +3143,17 @@ function bindViewEvents() {
       prof.history = parsed.map((item) => {
         const prev = prevMap.get(item.title.toLowerCase());
         if (prev) {
+          // Wenn die CSV ein neueres Sehdatum enthält (z. B. Rewatch einer früher gesehenen Serie wie Quicksand),
+          // darf der alte „completed“-Status das neue „watching“ nicht überschreiben!
+          const hasNewerWatch = Boolean(item.lastWatched && (!prev.lastWatched || item.lastWatched > prev.lastWatched));
           return {
             ...item,
             rating: prev.rating || 0,
-            status: prev.status === "completed" && item.episodesWatched <= prev.episodesWatched
-              ? "completed"
-              : (prev.status === "watching" ? "watching" : item.status)
+            status: (hasNewerWatch && item.status === "watching")
+              ? "watching"
+              : (prev.status === "completed" && item.episodesWatched <= prev.episodesWatched
+                ? "completed"
+                : (prev.status === "watching" ? "watching" : item.status))
           };
         }
         addedCount++;

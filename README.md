@@ -1,4 +1,4 @@
-# Personal-TV (`v1.7.9`)
+# Personal-TV (`v1.7.10`)
 
 Dein persönliches **14-Tage TV-Programm** (heute + die kommenden 14 Tage) + **ARD & ZDF Mediathek** als schnelle, installierbare Web-App (PWA) für iPhone & Desktop.
 
