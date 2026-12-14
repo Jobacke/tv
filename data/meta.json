@@ -1,93 +1,93 @@
 {
-  "updatedAt": "2026-12-07T18:29:55.603Z",
+  "updatedAt": "2026-12-14T18:59:59.959Z",
   "epgSource": "free-epg.de",
   "dates": [
     {
-      "date": "2026-12-07",
-      "tvCount": 714,
-      "footballCount": 0,
-      "totalCount": 714
-    },
-    {
-      "date": "2026-12-08",
-      "tvCount": 683,
-      "footballCount": 9,
-      "totalCount": 692
-    },
-    {
-      "date": "2026-12-09",
-      "tvCount": 707,
-      "footballCount": 9,
-      "totalCount": 716
-    },
-    {
-      "date": "2026-12-10",
-      "tvCount": 721,
-      "footballCount": 0,
-      "totalCount": 721
-    },
-    {
-      "date": "2026-12-11",
-      "tvCount": 701,
-      "footballCount": 1,
-      "totalCount": 702
-    },
-    {
-      "date": "2026-12-12",
-      "tvCount": 699,
-      "footballCount": 5,
-      "totalCount": 704
-    },
-    {
-      "date": "2026-12-13",
-      "tvCount": 214,
-      "footballCount": 3,
-      "totalCount": 217
-    },
-    {
       "date": "2026-12-14",
-      "tvCount": 16,
+      "tvCount": 682,
       "footballCount": 0,
-      "totalCount": 16
+      "totalCount": 682
     },
     {
       "date": "2026-12-15",
-      "tvCount": 0,
+      "tvCount": 699,
       "footballCount": 0,
-      "totalCount": 0
+      "totalCount": 699
     },
     {
       "date": "2026-12-16",
-      "tvCount": 0,
+      "tvCount": 681,
       "footballCount": 0,
-      "totalCount": 0
+      "totalCount": 681
     },
     {
       "date": "2026-12-17",
+      "tvCount": 719,
+      "footballCount": 0,
+      "totalCount": 719
+    },
+    {
+      "date": "2026-12-18",
+      "tvCount": 699,
+      "footballCount": 1,
+      "totalCount": 700
+    },
+    {
+      "date": "2026-12-19",
+      "tvCount": 223,
+      "footballCount": 5,
+      "totalCount": 228
+    },
+    {
+      "date": "2026-12-20",
+      "tvCount": 19,
+      "footballCount": 3,
+      "totalCount": 22
+    },
+    {
+      "date": "2026-12-21",
       "tvCount": 0,
       "footballCount": 0,
       "totalCount": 0
     },
     {
-      "date": "2026-12-18",
+      "date": "2026-12-22",
       "tvCount": 0,
-      "footballCount": 1,
-      "totalCount": 1
+      "footballCount": 0,
+      "totalCount": 0
     },
     {
-      "date": "2026-12-19",
+      "date": "2026-12-23",
       "tvCount": 0,
-      "footballCount": 5,
-      "totalCount": 5
+      "footballCount": 0,
+      "totalCount": 0
     },
     {
-      "date": "2026-12-20",
+      "date": "2026-12-24",
       "tvCount": 0,
-      "footballCount": 3,
-      "totalCount": 3
+      "footballCount": 0,
+      "totalCount": 0
     },
     {
-      "date": "2026-12-21",
+      "date": "2026-12-25",
+      "tvCount": 0,
+      "footballCount": 0,
+      "totalCount": 0
+    },
+    {
+      "date": "2026-12-26",
+      "tvCount": 0,
+      "footballCount": 0,
+      "totalCount": 0
+    },
+    {
+      "date": "2026-12-27",
+      "tvCount": 0,
+      "footballCount": 0,
+      "totalCount": 0
+    },
+    {
+      "date": "2026-12-28",
       "tvCount": 0,
       "footballCount": 0,
       "totalCount": 0
@@ -340,8 +340,8 @@
   ],
   "stats": {
     "totalDays": 15,
-    "tvDaysWithData": 8,
-    "footballMatches": 36,
+    "tvDaysWithData": 7,
+    "footballMatches": 9,
     "netflixTitles": 20
   }
 }

@@ -1,6 +1,6 @@
 {
-  "version": "1.7.10",
-  "buildDate": "2026-12-10",
+  "version": "1.7.11",
+  "buildDate": "2026-12-14",
   "name": "Personal-TV",
-  "notes": "Netflix-CSV-Import-Fix: Neu geschaute bzw. erneut begonnene Serien (Rewatch mit neuerem Datum, z. B. Quicksand) landen jetzt zuverlässig in „Weitersehen“"
+  "notes": "EPG-Programmdaten aktualisiert (14.–28.12.) und automatisches tägliches EPG-Update per GitHub Actions aktiviert"
 }
