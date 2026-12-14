@@ -1,6 +1,6 @@
 {
-  "version": "1.7.11",
+  "version": "1.7.12",
   "buildDate": "2026-12-14",
   "name": "Personal-TV",
-  "notes": "EPG-Programmdaten aktualisiert (14.–28.12.) und automatisches tägliches EPG-Update per GitHub Actions aktiviert"
+  "notes": "Automatisches tägliches EPG-Update per macOS LaunchAgent eingerichtet + frische Programmdaten (14.–28.12.)"
 }
