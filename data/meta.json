@@ -1,54 +1,48 @@
 {
-  "updatedAt": "2026-12-21T19:46:18.429Z",
-  "epgSource": "epgshare01",
+  "updatedAt": "2026-12-22T01:47:06.949Z",
+  "epgSource": "free-epg.de",
   "dates": [
     {
-      "date": "2026-12-21",
-      "tvCount": 504,
-      "footballCount": 0,
-      "totalCount": 504
-    },
-    {
       "date": "2026-12-22",
-      "tvCount": 617,
+      "tvCount": 685,
       "footballCount": 0,
-      "totalCount": 617
+      "totalCount": 685
     },
     {
       "date": "2026-12-23",
-      "tvCount": 585,
+      "tvCount": 662,
       "footballCount": 0,
-      "totalCount": 585
+      "totalCount": 662
     },
     {
       "date": "2026-12-24",
-      "tvCount": 504,
+      "tvCount": 567,
       "footballCount": 0,
-      "totalCount": 504
+      "totalCount": 567
     },
     {
       "date": "2026-12-25",
-      "tvCount": 22,
+      "tvCount": 548,
       "footballCount": 0,
-      "totalCount": 22
+      "totalCount": 548
     },
     {
       "date": "2026-12-26",
-      "tvCount": 0,
+      "tvCount": 538,
       "footballCount": 0,
-      "totalCount": 0
+      "totalCount": 538
     },
     {
       "date": "2026-12-27",
-      "tvCount": 0,
+      "tvCount": 202,
       "footballCount": 0,
-      "totalCount": 0
+      "totalCount": 202
     },
     {
       "date": "2026-12-28",
-      "tvCount": 0,
+      "tvCount": 21,
       "footballCount": 0,
-      "totalCount": 0
+      "totalCount": 21
     },
     {
       "date": "2026-12-29",
@@ -88,6 +82,12 @@
     },
     {
       "date": "2027-01-04",
+      "tvCount": 0,
+      "footballCount": 0,
+      "totalCount": 0
+    },
+    {
+      "date": "2027-01-05",
       "tvCount": 0,
       "footballCount": 0,
       "totalCount": 0
@@ -340,8 +340,8 @@
   ],
   "stats": {
     "totalDays": 15,
-    "tvDaysWithData": 5,
+    "tvDaysWithData": 7,
     "footballMatches": 0,
-    "netflixTitles": 0
+    "netflixTitles": 20
   }
 }
