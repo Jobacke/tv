@@ -1,4 +1,28 @@
 {
-  "updatedAt": "2026-12-24T14:50:14.774Z",
-  "matches": []
+  "updatedAt": "2026-12-25T00:07:36.646Z",
+  "matches": [
+    {
+      "id": "fb_bl1_83282",
+      "competition": "Bundesliga",
+      "leagueKey": "bl1",
+      "matchday": "15. Spieltag",
+      "date": "2027-01-08",
+      "start": "2027-01-08T19:30:00.000Z",
+      "stop": "2027-01-08T21:30:00.000Z",
+      "startTime": "20:30",
+      "endTime": "22:30",
+      "team1": "Borussia Dortmund",
+      "team2": "1. FSV Mainz 05",
+      "team1Icon": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Borussia_Dortmund_logo.svg/960px-Borussia_Dortmund_logo.svg.png",
+      "team2Icon": "https://upload.wikimedia.org/wikipedia/commons/9/9e/Logo_Mainz_05.svg",
+      "isGermanClub": true,
+      "broadcaster": "Sky Sport Bundesliga",
+      "broadcasterId": "sky-bl",
+      "broadcasterColor": "#0072ce",
+      "badgeNote": "Flutlicht-Freitag • Sky",
+      "streamUrl": "https://www.skysport.de/",
+      "isPrimeExclusive": false,
+      "score": null
+    }
+  ]
 }
