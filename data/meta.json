@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T13:53:40.579Z",
+  "updatedAt": "2026-12-26T19:53:54.772Z",
   "epgSource": "free-epg.de",
   "dates": [
     {
@@ -34,21 +34,21 @@
     },
     {
       "date": "2026-12-31",
-      "tvCount": 211,
+      "tvCount": 594,
       "footballCount": 0,
-      "totalCount": 211
+      "totalCount": 594
     },
     {
       "date": "2027-01-01",
-      "tvCount": 19,
+      "tvCount": 192,
       "footballCount": 0,
-      "totalCount": 19
+      "totalCount": 192
     },
     {
       "date": "2027-01-02",
-      "tvCount": 0,
+      "tvCount": 10,
       "footballCount": 0,
-      "totalCount": 0
+      "totalCount": 10
     },
     {
       "date": "2027-01-03",
@@ -340,7 +340,7 @@
   ],
   "stats": {
     "totalDays": 15,
-    "tvDaysWithData": 7,
+    "tvDaysWithData": 8,
     "footballMatches": 7,
     "netflixTitles": 20
   }
