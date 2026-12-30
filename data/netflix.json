@@ -1,96 +1,96 @@
 {
-  "updatedAt": "2026-12-29T16:41:47.608Z",
-  "week": "2026-12-20",
+  "updatedAt": "2026-12-30T03:23:59.099Z",
+  "week": "2026-12-27",
   "films": [
     {
       "id": "nf_film_1",
       "type": "Film",
       "rank": 1,
-      "title": "Proxies",
-      "subtitle": "2 Wochen in den Top 10",
-      "weeksInTop10": 2,
-      "url": "https://www.netflix.com/search?q=Proxies"
+      "title": "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH",
+      "subtitle": "Neu in den Top 10",
+      "weeksInTop10": 1,
+      "url": "https://www.netflix.com/search?q=THE%20FURTHER%20MIS-ADVENTURES%20OF%20CLIFF%20BOOTH"
     },
     {
       "id": "nf_film_2",
       "type": "Film",
       "rank": 2,
-      "title": "Bad Day",
-      "subtitle": "2 Wochen in den Top 10",
-      "weeksInTop10": 2,
-      "url": "https://www.netflix.com/search?q=Bad%20Day"
+      "title": "Proxies",
+      "subtitle": "3 Wochen in den Top 10",
+      "weeksInTop10": 3,
+      "url": "https://www.netflix.com/search?q=Proxies"
     },
     {
       "id": "nf_film_3",
       "type": "Film",
       "rank": 3,
       "title": "Give Me Some Sugah",
-      "subtitle": "Neu in den Top 10",
-      "weeksInTop10": 1,
+      "subtitle": "2 Wochen in den Top 10",
+      "weeksInTop10": 2,
       "url": "https://www.netflix.com/search?q=Give%20Me%20Some%20Sugah"
     },
     {
       "id": "nf_film_4",
       "type": "Film",
       "rank": 4,
-      "title": "Mission: Impossible - The Final Reckoning",
-      "subtitle": "Neu in den Top 10",
-      "weeksInTop10": 1,
-      "url": "https://www.netflix.com/search?q=Mission%3A%20Impossible%20-%20The%20Final%20Reckoning"
+      "title": "Dr. Seuss' The Grinch",
+      "subtitle": "22 Wochen in den Top 10",
+      "weeksInTop10": 22,
+      "url": "https://www.netflix.com/search?q=Dr.%20Seuss'%20The%20Grinch"
     },
     {
       "id": "nf_film_5",
       "type": "Film",
       "rank": 5,
-      "title": "Die Ältern",
-      "subtitle": "Neu in den Top 10",
-      "weeksInTop10": 1,
-      "url": "https://www.netflix.com/search?q=Die%20%C3%84ltern"
+      "title": "Bad Day",
+      "subtitle": "3 Wochen in den Top 10",
+      "weeksInTop10": 3,
+      "url": "https://www.netflix.com/search?q=Bad%20Day"
     },
     {
       "id": "nf_film_6",
       "type": "Film",
       "rank": 6,
-      "title": "Permafrost",
+      "title": "Mission: Impossible - The Final Reckoning",
       "subtitle": "2 Wochen in den Top 10",
       "weeksInTop10": 2,
-      "url": "https://www.netflix.com/search?q=Permafrost"
+      "url": "https://www.netflix.com/search?q=Mission%3A%20Impossible%20-%20The%20Final%20Reckoning"
     },
     {
       "id": "nf_film_7",
       "type": "Film",
       "rank": 7,
-      "title": "Spider-Man: Brand New Day",
-      "subtitle": "4 Wochen in den Top 10",
-      "weeksInTop10": 4,
-      "url": "https://www.netflix.com/search?q=Spider-Man%3A%20Brand%20New%20Day"
+      "title": "Insidious: Out of the Further",
+      "subtitle": "2 Wochen in den Top 10",
+      "weeksInTop10": 2,
+      "url": "https://www.netflix.com/search?q=Insidious%3A%20Out%20of%20the%20Further"
     },
     {
       "id": "nf_film_8",
       "type": "Film",
       "rank": 8,
-      "title": "Dr. Seuss' The Grinch",
-      "subtitle": "21 Wochen in den Top 10",
-      "weeksInTop10": 21,
-      "url": "https://www.netflix.com/search?q=Dr.%20Seuss'%20The%20Grinch"
+      "title": "Spider-Man: Brand New Day",
+      "subtitle": "5 Wochen in den Top 10",
+      "weeksInTop10": 5,
+      "url": "https://www.netflix.com/search?q=Spider-Man%3A%20Brand%20New%20Day"
     },
     {
       "id": "nf_film_9",
       "type": "Film",
       "rank": 9,
-      "title": "Kandahar",
+      "title": "Ray Gunn",
       "subtitle": "Neu in den Top 10",
       "weeksInTop10": 1,
-      "url": "https://www.netflix.com/search?q=Kandahar"
+      "url": "https://www.netflix.com/search?q=Ray%20Gunn"
     },
     {
       "id": "nf_film_10",
       "type": "Film",
       "rank": 10,
-      "title": "Insidious: Out of the Further",
+      "title": "Trust",
       "subtitle": "Neu in den Top 10",
       "weeksInTop10": 1,
-      "url": "https://www.netflix.com/search?q=Insidious%3A%20Out%20of%20the%20Further"
+      "url": "https://www.netflix.com/search?q=Trust"
     }
   ],
   "series": [
@@ -98,37 +98,37 @@
       "id": "nf_tv_1",
       "type": "Serie",
       "rank": 1,
-      "title": "The Murder of JonBenét Ramsey",
-      "subtitle": "The Murder of JonBenét Ramsey: Limited Series",
-      "weeksInTop10": 2,
-      "url": "https://www.netflix.com/search?q=The%20Murder%20of%20JonBen%C3%A9t%20Ramsey"
+      "title": "Emily in Paris",
+      "subtitle": "Emily in Paris: Season 6",
+      "weeksInTop10": 1,
+      "url": "https://www.netflix.com/search?q=Emily%20in%20Paris"
     },
     {
       "id": "nf_tv_2",
       "type": "Serie",
       "rank": 2,
-      "title": "Pride and Prejudice",
-      "subtitle": "Pride and Prejudice: Limited Series",
+      "title": "The Murder of JonBenét Ramsey",
+      "subtitle": "The Murder of JonBenét Ramsey: Limited Series",
       "weeksInTop10": 3,
-      "url": "https://www.netflix.com/search?q=Pride%20and%20Prejudice"
+      "url": "https://www.netflix.com/search?q=The%20Murder%20of%20JonBen%C3%A9t%20Ramsey"
     },
     {
       "id": "nf_tv_3",
       "type": "Serie",
       "rank": 3,
-      "title": "Trinity",
-      "subtitle": "Trinity: Season 1",
-      "weeksInTop10": 3,
-      "url": "https://www.netflix.com/search?q=Trinity"
+      "title": "Hide and See!",
+      "subtitle": "Hide and See!: Limited Series",
+      "weeksInTop10": 2,
+      "url": "https://www.netflix.com/search?q=Hide%20and%20See!"
     },
     {
       "id": "nf_tv_4",
       "type": "Serie",
       "rank": 4,
-      "title": "Grifters",
-      "subtitle": "Grifters: Season 1",
+      "title": "The Cage",
+      "subtitle": "The Cage: Season 2",
       "weeksInTop10": 2,
-      "url": "https://www.netflix.com/search?q=Grifters"
+      "url": "https://www.netflix.com/search?q=The%20Cage"
     },
     {
       "id": "nf_tv_5",
@@ -136,53 +136,53 @@
       "rank": 5,
       "title": "From",
       "subtitle": "From: Season 1",
-      "weeksInTop10": 4,
+      "weeksInTop10": 5,
       "url": "https://www.netflix.com/search?q=From"
     },
     {
       "id": "nf_tv_6",
       "type": "Serie",
       "rank": 6,
-      "title": "Hide and See!",
-      "subtitle": "Hide and See!: Limited Series",
-      "weeksInTop10": 1,
-      "url": "https://www.netflix.com/search?q=Hide%20and%20See!"
+      "title": "Trinity",
+      "subtitle": "Trinity: Season 1",
+      "weeksInTop10": 4,
+      "url": "https://www.netflix.com/search?q=Trinity"
     },
     {
       "id": "nf_tv_7",
       "type": "Serie",
       "rank": 7,
-      "title": "The Cage",
-      "subtitle": "The Cage: Season 2",
-      "weeksInTop10": 1,
-      "url": "https://www.netflix.com/search?q=The%20Cage"
+      "title": "Pride and Prejudice",
+      "subtitle": "Pride and Prejudice: Limited Series",
+      "weeksInTop10": 4,
+      "url": "https://www.netflix.com/search?q=Pride%20and%20Prejudice"
     },
     {
       "id": "nf_tv_8",
       "type": "Serie",
       "rank": 8,
-      "title": "From",
-      "subtitle": "From: Season 2",
-      "weeksInTop10": 4,
-      "url": "https://www.netflix.com/search?q=From"
+      "title": "The Åre Murders",
+      "subtitle": "The Åre Murders: Season 1",
+      "weeksInTop10": 5,
+      "url": "https://www.netflix.com/search?q=The%20%C3%85re%20Murders"
     },
     {
       "id": "nf_tv_9",
       "type": "Serie",
       "rank": 9,
       "title": "From",
-      "subtitle": "From: Season 3",
-      "weeksInTop10": 3,
+      "subtitle": "From: Season 2",
+      "weeksInTop10": 5,
       "url": "https://www.netflix.com/search?q=From"
     },
     {
       "id": "nf_tv_10",
       "type": "Serie",
       "rank": 10,
-      "title": "The Body",
-      "subtitle": "The Body: Season 1",
-      "weeksInTop10": 6,
-      "url": "https://www.netflix.com/search?q=The%20Body"
+      "title": "From",
+      "subtitle": "From: Season 3",
+      "weeksInTop10": 4,
+      "url": "https://www.netflix.com/search?q=From"
     }
   ]
 }
