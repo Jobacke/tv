@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30T03:23:59.099Z",
+  "updatedAt": "2026-12-31T11:52:31.607Z",
   "matches": [
     {
       "id": "fb_bl1_83282",
@@ -383,6 +383,29 @@
       "team2": "SC Paderborn 07",
       "team1Icon": "https://assets.dfb.de/uploads/000/018/232/small_union-Berlin.jpg",
       "team2Icon": "https://upload.wikimedia.org/wikipedia/commons/e/e3/SC_Paderborn_07_Logo.svg",
+      "isGermanClub": true,
+      "broadcaster": "Sky Sport Bundesliga",
+      "broadcasterId": "sky-bl",
+      "broadcasterColor": "#0072ce",
+      "badgeNote": "Live • Sky Bundesliga",
+      "streamUrl": "https://www.skysport.de/",
+      "isPrimeExclusive": false,
+      "score": null
+    },
+    {
+      "id": "fb_bl1_83298",
+      "competition": "Bundesliga",
+      "leagueKey": "bl1",
+      "matchday": "16. Spieltag",
+      "date": "2027-01-14",
+      "start": "2027-01-14T19:30:00.000Z",
+      "stop": "2027-01-14T21:30:00.000Z",
+      "startTime": "20:30",
+      "endTime": "22:30",
+      "team1": "FC Schalke 04",
+      "team2": "SV Werder Bremen",
+      "team1Icon": "https://upload.wikimedia.org/wikipedia/commons/9/97/FC_Schalke_04_Logo.png",
+      "team2Icon": "https://upload.wikimedia.org/wikipedia/commons/b/be/SV-Werder-Bremen-Logo.svg",
       "isGermanClub": true,
       "broadcaster": "Sky Sport Bundesliga",
       "broadcasterId": "sky-bl",

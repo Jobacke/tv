@@ -1,60 +1,54 @@
 {
-  "updatedAt": "2026-12-30T03:23:59.099Z",
+  "updatedAt": "2026-12-31T11:52:31.607Z",
   "epgSource": "free-epg.de",
   "dates": [
     {
-      "date": "2026-12-30",
-      "tvCount": 641,
-      "footballCount": 0,
-      "totalCount": 641
-    },
-    {
       "date": "2026-12-31",
-      "tvCount": 597,
+      "tvCount": 595,
       "footballCount": 0,
-      "totalCount": 597
+      "totalCount": 595
     },
     {
       "date": "2027-01-01",
-      "tvCount": 548,
+      "tvCount": 552,
       "footballCount": 0,
-      "totalCount": 548
+      "totalCount": 552
     },
     {
       "date": "2027-01-02",
-      "tvCount": 608,
+      "tvCount": 610,
       "footballCount": 0,
-      "totalCount": 608
+      "totalCount": 610
     },
     {
       "date": "2027-01-03",
-      "tvCount": 603,
+      "tvCount": 606,
       "footballCount": 0,
-      "totalCount": 603
+      "totalCount": 606
     },
     {
       "date": "2027-01-04",
-      "tvCount": 194,
+      "tvCount": 639,
       "footballCount": 0,
-      "totalCount": 194
+      "totalCount": 639
     },
     {
       "date": "2027-01-05",
-      "tvCount": 25,
+      "tvCount": 661,
       "footballCount": 0,
-      "totalCount": 25
+      "totalCount": 661
     },
     {
       "date": "2027-01-06",
-      "tvCount": 0,
+      "tvCount": 312,
       "footballCount": 0,
-      "totalCount": 0
+      "totalCount": 312
     },
     {
       "date": "2027-01-07",
-      "tvCount": 0,
+      "tvCount": 24,
       "footballCount": 0,
-      "totalCount": 0
+      "totalCount": 24
     },
     {
       "date": "2027-01-08",
@@ -91,6 +85,12 @@
       "tvCount": 0,
       "footballCount": 4,
       "totalCount": 4
+    },
+    {
+      "date": "2027-01-14",
+      "tvCount": 0,
+      "footballCount": 1,
+      "totalCount": 1
     }
   ],
   "channels": [
@@ -340,8 +340,8 @@
   ],
   "stats": {
     "totalDays": 15,
-    "tvDaysWithData": 7,
-    "footballMatches": 17,
+    "tvDaysWithData": 8,
+    "footballMatches": 18,
     "netflixTitles": 20
   }
 }
