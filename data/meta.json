@@ -1,24 +1,18 @@
 {
-  "updatedAt": "2027-01-01T18:12:58.727Z",
+  "updatedAt": "2027-01-02T14:25:32.582Z",
   "epgSource": "free-epg.de",
   "dates": [
     {
-      "date": "2027-01-01",
-      "tvCount": 552,
-      "footballCount": 0,
-      "totalCount": 552
-    },
-    {
       "date": "2027-01-02",
-      "tvCount": 608,
+      "tvCount": 610,
       "footballCount": 0,
-      "totalCount": 608
+      "totalCount": 610
     },
     {
       "date": "2027-01-03",
-      "tvCount": 604,
+      "tvCount": 606,
       "footballCount": 0,
-      "totalCount": 604
+      "totalCount": 606
     },
     {
       "date": "2027-01-04",
@@ -40,21 +34,21 @@
     },
     {
       "date": "2027-01-07",
-      "tvCount": 203,
+      "tvCount": 677,
       "footballCount": 0,
-      "totalCount": 203
+      "totalCount": 677
     },
     {
       "date": "2027-01-08",
-      "tvCount": 27,
+      "tvCount": 211,
       "footballCount": 1,
-      "totalCount": 28
+      "totalCount": 212
     },
     {
       "date": "2027-01-09",
-      "tvCount": 0,
+      "tvCount": 26,
       "footballCount": 6,
-      "totalCount": 6
+      "totalCount": 32
     },
     {
       "date": "2027-01-10",
@@ -91,6 +85,12 @@
       "tvCount": 0,
       "footballCount": 1,
       "totalCount": 1
+    },
+    {
+      "date": "2027-01-16",
+      "tvCount": 0,
+      "footballCount": 6,
+      "totalCount": 6
     }
   ],
   "channels": [
@@ -341,7 +341,7 @@
   "stats": {
     "totalDays": 15,
     "tvDaysWithData": 8,
-    "footballMatches": 19,
+    "footballMatches": 25,
     "netflixTitles": 20
   }
 }
